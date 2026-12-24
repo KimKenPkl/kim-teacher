@@ -60,3 +60,17 @@ Suy luận của kimken, không phải lời Sarah. Đã áp vào code:
   (`user_classes`) và quan hệ (`users.student_id`) khi ghi bản ghi gắn học sinh/chấm bài.
 - Xuất sao lưu admin kèm manifest schema 2: mã hoá trước khi lên Drive, khoá tách
   riêng, khôi phục vào D1 riêng và đối chiếu số dòng/tổng tiền/điểm rồi mới dùng.
+
+## Sổ cái học phí/quỹ/sao kê (module Dot, tích hợp Rust 24/12/2026)
+
+- Migration `cloudflare/migrations/0004_billing_dot.sql`, code `cloudflare/src/billing.rs`.
+- API: `/api/billing/v1/classes/{class_id}/charges`, `.../charges/{id}/payments|refunds|adjustments|void`,
+  `.../fund/receipts|expenses`, `.../entries/{id}/reverse`,
+  GET `.../receivables`, `.../statement` (JSON/CSV), `.../fund/summary`.
+- Append-only: không sửa/xoá bút toán, sai thì đảo; tiền số nguyên VND;
+  guard số dư trong trigger; ghi nguyên tử D1 batch; POST bắt buộc
+  `Idempotency-Key`. Học phí tách quỹ lớp. Chỉ admin/teacher/homeroom/
+  treasurer, giáo viên chỉ lớp trong `user_classes`, học sinh phải thuộc lớp.
+- Chưa nối ngân hàng/cổng thanh toán, chưa đối soát sao kê ngân hàng tự động
+  (vẫn `bank_transactions` làm tay), chưa deploy Cloudflare, dữ liệu thật
+  chờ phê duyệt riêng.

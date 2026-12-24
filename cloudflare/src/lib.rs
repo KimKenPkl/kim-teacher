@@ -6,6 +6,8 @@
 //! băm mật khẩu ở đây; RBAC tra vai trò trong bảng `users` của D1.
 //! Bản Axum/SQLite local giữ làm dự phòng và công cụ sao lưu/khôi phục.
 
+mod billing;
+
 use serde::Deserialize;
 use serde_json::{json, Value};
 use wasm_bindgen::JsValue;
@@ -138,6 +140,7 @@ fn role_can(role: &str, path: &str) -> bool {
                 || path.starts_with("/api/funds")
                 || path.starts_with("/api/fund-")
                 || path.starts_with("/api/bank-")
+                || path.starts_with("/api/billing/")
                 || path.starts_with("/api/classes")
                 || path.starts_with("/api/students")
         }
@@ -420,6 +423,18 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
         }
     }
     let db = env.d1("DB")?;
+
+    // Sổ cái học phí/quỹ/sao kê (module Dot, viết lại Rust ở billing.rs).
+    if path.starts_with("/api/billing/") {
+        let actor = caller.as_ref().map(|(email, user)| billing::Actor {
+            email: email.clone(),
+            user_id: user.id,
+            role: user.role.clone(),
+        });
+        if let Some(resp) = billing::handle(&mut req, &env, actor).await {
+            return resp;
+        }
+    }
 
     // Đường dẫn động: xoá theo id, KGKEY1, tài nguyên generic.
     let seg: Vec<&str> = path.trim_start_matches('/').split('/').collect();
@@ -788,6 +803,9 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                     JsValue::from_f64(score["part3"].as_f64().unwrap_or(0.0)),
                     JsValue::from_f64(score["total"].as_f64().unwrap_or(0.0)),
                     JsValue::from_str(&body.wrong_questions),
+                    JsValue::from_f64(
+                        (score["total"].as_f64().unwrap_or(0.0) * 100.0).round(),
+                    ),
                 ],
             )
             .await?;
@@ -1033,6 +1051,9 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 "tuition_fees",
                 "funds",
                 "fund_payments",
+                "billing_charges",
+                "billing_entries",
+                "billing_audit",
                 "audit_log",
             ] {
                 let n = db
@@ -1117,6 +1138,9 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 "tuition_fees",
                 "funds",
                 "fund_payments",
+                "billing_charges",
+                "billing_entries",
+                "billing_audit",
                 "audit_log",
             ] {
                 let rows = db
