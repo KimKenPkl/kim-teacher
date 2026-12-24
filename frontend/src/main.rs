@@ -162,11 +162,22 @@ fn demo_data(page: &str) -> Value {
             {"id":3,"name":"12A8","note":"Hoá học"},
             {"id":4,"name":"11A5","note":"Hoá học"}
         ]),
-        "students" => json!([
-            {"id":1,"code":"HS01","name":"Học sinh mẫu 01","class_name":"12A10"},
-            {"id":2,"code":"HS02","name":"Học sinh mẫu 02","class_name":"12A10"},
-            {"id":3,"code":"HS03","name":"Học sinh mẫu 03","class_name":"12A7"}
-        ]),
+        "students" => {
+            // Cấu trúc lớp lấy từ repo 12A10 của thầy, ẩn danh hoá HS01–HS33.
+            // Không đưa họ tên, điểm, SĐT, CCCD hay địa chỉ thật lên Pages public.
+            let students: Vec<Value> = (1..=33)
+                .map(|id| {
+                    json!({
+                        "id": id,
+                        "code": format!("HS{id:02}"),
+                        "name": format!("Học sinh ẩn danh {id:02}"),
+                        "class_name": "12A10",
+                        "subjects": "Toán · Hoá · Sinh · Văn"
+                    })
+                })
+                .collect();
+            Value::Array(students)
+        }
         "report" => json!({
             "bands": {"Dưới 5": 6, "5 đến dưới 6,5": 18, "6,5 đến dưới 8": 42, "8 trở lên": 21},
             "most_wrong": [{"content":"Điện phân dung dịch NaCl","wrong_questions":"31/84 lượt sai"},{"content":"Tín chỉ carbon","wrong_questions":"28/84 lượt sai"}],
