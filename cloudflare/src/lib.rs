@@ -6,6 +6,7 @@
 //! băm mật khẩu ở đây; RBAC tra vai trò trong bảng `users` của D1.
 //! Bản Axum/SQLite local giữ làm dự phòng và công cụ sao lưu/khôi phục.
 
+mod appeals;
 mod billing;
 
 use serde::Deserialize;
@@ -144,7 +145,9 @@ fn role_can(role: &str, path: &str) -> bool {
                 || path.starts_with("/api/classes")
                 || path.starts_with("/api/students")
         }
-        "student" | "parent" => path == "/api/me",
+        "student" | "parent" => {
+            path == "/api/me" || path == "/api/appeals" || path.starts_with("/api/appeals/")
+        }
         _ => false,
     }
 }
@@ -219,14 +222,6 @@ fn resource_cols(name: &str) -> Option<&'static [&'static str]> {
             "weakness",
             "plan",
             "teacher_final",
-        ]),
-        "appeals" => Some(&[
-            "id",
-            "student_id",
-            "exam_id",
-            "content",
-            "status",
-            "created_at",
         ]),
         "plans" => Some(&[
             "id",
@@ -432,6 +427,20 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
             role: user.role.clone(),
         });
         if let Some(resp) = billing::handle(&mut req, &env, actor).await {
+            return resp;
+        }
+    }
+
+    // Phúc khảo học sinh (module Gemini, viết lại Rust ở appeals.rs).
+    // Chặn trước tài nguyên generic để RBAC/IDOR/audit/idempotency luôn áp dụng.
+    if path == "/api/appeals" || path.starts_with("/api/appeals/") {
+        let actor = caller.as_ref().map(|(email, user)| appeals::Actor {
+            email: email.clone(),
+            user_id: user.id,
+            role: user.role.clone(),
+            student_id: user.student_id,
+        });
+        if let Some(resp) = appeals::handle(&mut req, &env, actor).await {
             return resp;
         }
     }
@@ -1054,6 +1063,8 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 "billing_charges",
                 "billing_entries",
                 "billing_audit",
+                "appeals",
+                "appeal_audit",
                 "audit_log",
             ] {
                 let n = db
@@ -1141,6 +1152,8 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 "billing_charges",
                 "billing_entries",
                 "billing_audit",
+                "appeals",
+                "appeal_audit",
                 "audit_log",
             ] {
                 let rows = db

@@ -74,3 +74,22 @@ Suy luận của kimken, không phải lời Sarah. Đã áp vào code:
 - Chưa nối ngân hàng/cổng thanh toán, chưa đối soát sao kê ngân hàng tự động
   (vẫn `bank_transactions` làm tay), chưa deploy Cloudflare, dữ liệu thật
   chờ phê duyệt riêng.
+
+## Phúc khảo học sinh (module Gemini, tích hợp Rust 24/12/2026)
+
+- Migration `cloudflare/migrations/0005_appeals_gemini.sql`, code `cloudflare/src/appeals.rs`.
+- API: `GET /api/appeals`, `GET /api/appeals/options`, `POST /api/appeals`,
+  `GET /api/appeals/{id}` (kèm audit), `PATCH /api/appeals/{id}`.
+- Trạng thái: `pending -> reviewing -> accepted|rejected`;
+  `pending|reviewing -> cancelled`. Ba trạng thái cuối không mở lại.
+  Chấp nhận/từ chối bắt buộc ghi kết luận.
+- RBAC/IDOR: admin toàn bộ; giáo viên/chủ nhiệm chỉ lớp trong `user_classes`;
+  học sinh/phụ huynh chỉ hồ sơ gắn `users.student_id`, chỉ huỷ đơn của mình.
+  Ngoài phạm vi trả 404. Thủ quỹ không có quyền phúc khảo.
+- POST/PATCH bắt buộc `Idempotency-Key`; PATCH bắt buộc `expected_version`
+  (optimistic locking, thua race trả 409 kèm version hiện tại).
+  Audit bất biến và idempotency ghi cùng D1 batch với thay đổi trạng thái.
+  Một học sinh chỉ có một phúc khảo đang mở cho cùng một đề.
+- Frontend chọn lớp/học sinh/đề từ `/api/appeals/options`, không nhập ID thô.
+  Bản Pages demo dùng dữ liệu ẩn danh và thao tác tại chỗ khi chưa có backend;
+  chưa deploy Cloudflare, chưa nhập dữ liệu thật.

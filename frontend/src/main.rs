@@ -42,8 +42,8 @@ button.danger{background:#fff5f5;border-color:#ffd7d7;color:var(--red);padding:7
 .two{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}.two .card{margin-bottom:18px}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:end}
 label{display:flex;flex-direction:column;gap:7px;font-weight:600;font-size:13.5px;color:#3a3a3c}
-input{padding:12px 14px;border:1px solid #d9d6ce;border-radius:13px;font:inherit;background:#fbfaf8;color:var(--ink);outline:none;transition:.15s}
-input:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 4px rgba(0,113,227,.13)}
+input,select,textarea{padding:12px 14px;border:1px solid #d9d6ce;border-radius:13px;font:inherit;background:#fbfaf8;color:var(--ink);outline:none;transition:.15s}
+select,textarea{width:100%}textarea{min-height:96px;resize:vertical;font:inherit}input:focus,select:focus,textarea:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 4px rgba(0,113,227,.13)}
 .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:16px}
 table{width:100%;border-collapse:collapse;background:#fff;font-size:14.5px}
 th,td{border-bottom:1px solid #efede7;padding:13px 15px;text-align:left;vertical-align:top;white-space:nowrap}
@@ -147,6 +147,7 @@ fn subtitle(page: &str) -> &'static str {
         "tuition-fees" => "Học phí từng em: đã đóng, còn thiếu, quá hạn và biên nhận.",
         "guardians" => "Liên hệ phụ huynh, Zalo và mẫu tin nhắn thầy duyệt trước khi gửi.",
         "plans" => "Lịch nghỉ lễ, Tết, học bù, kiểm tra và họp phụ huynh.",
+        "appeals" => "Học sinh gửi phúc khảo, thầy xem xét và chốt kết luận theo từng đề.",
         _ => "Dữ liệu mẫu ẩn danh. Dữ liệu thật chỉ đưa lên sau khi có đăng nhập và phân quyền.",
     }
 }
@@ -178,6 +179,24 @@ fn demo_data(page: &str) -> Value {
                 .collect();
             Value::Array(students)
         }
+        "appeals" => json!({
+            "options": {
+                "classes": [{"id":1,"name":"12A10"},{"id":2,"name":"12A7"}],
+                "students": [
+                    {"id":1,"class_id":1,"class_name":"12A10","code":"HS01","name":"Học sinh ẩn danh 01"},
+                    {"id":2,"class_id":1,"class_name":"12A10","code":"HS02","name":"Học sinh ẩn danh 02"},
+                    {"id":3,"class_id":2,"class_name":"12A7","code":"HS03","name":"Học sinh ẩn danh 03"}
+                ],
+                "exams": [
+                    {"id":1,"title":"Hoá học Lần 13","code":"101"},
+                    {"id":2,"title":"Đề cương CK1 Hoá","code":"102"}
+                ]
+            },
+            "appeals": [
+                {"id":1,"class_id":1,"class_name":"12A10","student_id":1,"student_code":"HS01","student_name":"Học sinh ẩn danh 01","exam_id":1,"exam_title":"Hoá học Lần 13","exam_code":"101","content":"Câu 12 em tô B nhưng phiếu ghi sai, nhờ thầy rà lại.","status":"pending","resolution":"","version":1},
+                {"id":2,"class_id":1,"class_name":"12A10","student_id":2,"student_code":"HS02","student_name":"Học sinh ẩn danh 02","exam_id":1,"exam_title":"Hoá học Lần 13","exam_code":"101","content":"Phần II câu 3 ý c em làm đúng, nhờ thầy kiểm tra lại.","status":"reviewing","resolution":"","version":2}
+            ]
+        }),
         "report" => json!({
             "bands": {"Dưới 5": 6, "5 đến dưới 6,5": 18, "6,5 đến dưới 8": 42, "8 trở lên": 21},
             "most_wrong": [{"content":"Điện phân dung dịch NaCl","wrong_questions":"31/84 lượt sai"},{"content":"Tín chỉ carbon","wrong_questions":"28/84 lượt sai"}],
@@ -353,12 +372,6 @@ fn fields(page: &str) -> &'static [(&'static str, &'static str)] {
             ("status", "Nháp/Đã gửi"),
             ("approved", "Thầy duyệt 1/0"),
         ],
-        "appeals" => &[
-            ("student_id", "ID học sinh"),
-            ("exam_id", "ID đề"),
-            ("content", "Nội dung phúc khảo"),
-            ("status", "Chờ xử lí/Đã xử lí"),
-        ],
         _ => &[],
     }
 }
@@ -424,7 +437,7 @@ fn label(key: &str) -> String {
         "status" => "Trạng thái",
         "kind" => "Loại",
         "handler" => "Người ghi",
-        "resolution" => "Xử lí",
+        "resolution" => "Kết luận",
         "period_label" => "Giai đoạn",
         "strength" => "Điểm mạnh",
         "weakness" => "Điểm yếu",
@@ -463,6 +476,12 @@ fn label(key: &str) -> String {
         "send_at" => "Thời gian gửi",
         "approved" => "Đã duyệt",
         "created_at" => "Tạo lúc",
+        "class_id" => "Lớp",
+        "student_code" => "Mã học sinh",
+        "student_name" => "Học sinh",
+        "exam_title" => "Đề",
+        "exam_code" => "Mã đề",
+        "version" => "Phiên bản",
         other => other,
     }
     .to_string()
@@ -516,6 +535,22 @@ async fn post_json(url: &str, payload: &Value) -> Result<Value, String> {
 
 fn load(page: String, data: UseStateHandle<Value>, status: UseStateHandle<String>) {
     spawn_local(async move {
+        if page == "appeals" {
+            let list = fetch_json("/api/appeals").await;
+            let options = fetch_json("/api/appeals/options").await;
+            if let (Ok(list), Ok(options)) = (list, options) {
+                if list["data"].is_array() && options["data"].is_object() {
+                    data.set(json!({"options": options["data"], "appeals": list["data"]}));
+                    return;
+                }
+            }
+            data.set(demo_data(&page));
+            status.set(
+                "Bản demo phúc khảo dữ liệu mẫu ẩn danh. Backend chưa nối nên thao tác chỉ hiện tại chỗ, chưa lưu dữ liệu thật."
+                    .into(),
+            );
+            return;
+        }
         let (_, url) = page_info(&page);
         match fetch_json(url).await {
             Ok(v) => data.set(v),
@@ -528,6 +563,49 @@ fn load(page: String, data: UseStateHandle<Value>, status: UseStateHandle<String
             }
         }
     });
+}
+
+fn idempotency_key(prefix: &str) -> String {
+    let ms = js_sys::Date::now() as u64;
+    let r = (js_sys::Math::random() * 1e15) as u64;
+    format!("{prefix}-{ms:x}-{r:x}")
+}
+
+async fn send_json_idem(url: &str, payload: &Value, patch: bool) -> Result<Value, String> {
+    let builder = if patch {
+        Request::patch(url)
+    } else {
+        Request::post(url)
+    };
+    let resp = builder
+        .header("x-csrf-token", &csrf_token())
+        .header("Idempotency-Key", &idempotency_key("appeal"))
+        .json(payload)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let ok = resp.ok();
+    let value = resp.json::<Value>().await.map_err(|e| e.to_string())?;
+    if ok {
+        Ok(value)
+    } else {
+        Err(value["error"]["message"]
+            .as_str()
+            .unwrap_or("Máy chủ chưa xử lí được phúc khảo.")
+            .to_string())
+    }
+}
+
+fn appeal_status_label(status: &str) -> &'static str {
+    match status {
+        "pending" => "Chờ xử lí",
+        "reviewing" => "Đang xem xét",
+        "accepted" => "Chấp nhận",
+        "rejected" => "Từ chối",
+        "cancelled" => "Đã huỷ",
+        _ => "Không rõ",
+    }
 }
 
 fn payload(page: &str, values: &HashMap<String, String>) -> Value {
@@ -722,6 +800,304 @@ fn app() -> Html {
     }
 }
 
+fn select_field(
+    key: &'static str,
+    name: &'static str,
+    selected: &str,
+    options: &[(String, String)],
+    values: &UseStateHandle<HashMap<String, String>>,
+) -> Html {
+    let values = values.clone();
+    html! {
+        <label>{name}
+            <select onchange={Callback::from(move |e: Event| {
+                let input: web_sys::HtmlSelectElement = e.target_unchecked_into();
+                let mut next = (*values).clone();
+                next.insert(key.to_string(), input.value());
+                if key == "appeal_class_id" {
+                    next.remove("appeal_student_id");
+                }
+                values.set(next);
+            })}>
+                { for options.iter().map(|(value, label)| html! {
+                    <option value={value.clone()} selected={value == selected}>{label}</option>
+                }) }
+            </select>
+        </label>
+    }
+}
+
+fn render_appeals(
+    data: &UseStateHandle<Value>,
+    values: &UseStateHandle<HashMap<String, String>>,
+    status: &UseStateHandle<String>,
+) -> Html {
+    let root = (**data).clone();
+    let classes = root["options"]["classes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let students_all = root["options"]["students"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let exams = root["options"]["exams"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let appeals = root["appeals"].as_array().cloned().unwrap_or_default();
+
+    let class_options: Vec<(String, String)> = classes
+        .iter()
+        .map(|c| (show(&c["id"]), show(&c["name"])))
+        .collect();
+    let selected_class = values
+        .get("appeal_class_id")
+        .cloned()
+        .filter(|id| class_options.iter().any(|(v, _)| v == id))
+        .or_else(|| class_options.first().map(|(v, _)| v.clone()))
+        .unwrap_or_default();
+    let students: Vec<Value> = students_all
+        .iter()
+        .filter(|s| show(&s["class_id"]) == selected_class)
+        .cloned()
+        .collect();
+    let student_options: Vec<(String, String)> = students
+        .iter()
+        .map(|s| {
+            (
+                show(&s["id"]),
+                format!("{} · {}", show(&s["code"]), show(&s["name"])),
+            )
+        })
+        .collect();
+    let selected_student = values
+        .get("appeal_student_id")
+        .cloned()
+        .filter(|id| student_options.iter().any(|(v, _)| v == id))
+        .or_else(|| student_options.first().map(|(v, _)| v.clone()))
+        .unwrap_or_default();
+    let exam_options: Vec<(String, String)> = exams
+        .iter()
+        .map(|e| {
+            (
+                show(&e["id"]),
+                format!("{} · mã {}", show(&e["title"]), show(&e["code"])),
+            )
+        })
+        .collect();
+    let selected_exam = values
+        .get("appeal_exam_id")
+        .cloned()
+        .filter(|id| exam_options.iter().any(|(v, _)| v == id))
+        .or_else(|| exam_options.first().map(|(v, _)| v.clone()))
+        .unwrap_or_default();
+
+    let submit = {
+        let data = data.clone();
+        let status = status.clone();
+        let values = values.clone();
+        let class_id = selected_class.clone();
+        let student_id = selected_student.clone();
+        let exam_id = selected_exam.clone();
+        let class_name = classes
+            .iter()
+            .find(|c| show(&c["id"]) == class_id)
+            .map(|c| show(&c["name"]))
+            .unwrap_or_default();
+        let student = students
+            .iter()
+            .find(|s| show(&s["id"]) == student_id)
+            .cloned()
+            .unwrap_or(Value::Null);
+        let exam = exams
+            .iter()
+            .find(|e| show(&e["id"]) == exam_id)
+            .cloned()
+            .unwrap_or(Value::Null);
+        Callback::from(move |_| {
+            let content = values
+                .get("appeal_content")
+                .cloned()
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+            if content.chars().count() < 5 {
+                status.set("Nội dung phúc khảo cần ít nhất 5 kí tự.".into());
+                return;
+            }
+            let body = json!({
+                "class_id": class_id.parse::<i64>().unwrap_or(0),
+                "student_id": student_id.parse::<i64>().unwrap_or(0),
+                "exam_id": exam_id.parse::<i64>().unwrap_or(0),
+                "content": content,
+            });
+            let data = data.clone();
+            let status = status.clone();
+            let class_name = class_name.clone();
+            let student = student.clone();
+            let exam = exam.clone();
+            spawn_local(async move {
+                match send_json_idem("/api/appeals", &body, false).await {
+                    Ok(_) => {
+                        status.set("Đã gửi phúc khảo, trạng thái Chờ xử lí.".into());
+                        load("appeals".into(), data, status);
+                    }
+                    Err(_) => {
+                        // Pages demo chưa có backend: hiện tại chỗ, ghi rõ chưa lưu thật.
+                        let mut next = (*data).clone();
+                        if let Some(rows) = next["appeals"].as_array_mut() {
+                            let id = rows
+                                .iter()
+                                .filter_map(|r| r["id"].as_i64())
+                                .max()
+                                .unwrap_or(0)
+                                + 1;
+                            rows.insert(
+                                0,
+                                json!({
+                                    "id": id,
+                                    "class_name": class_name,
+                                    "student_code": student["code"],
+                                    "student_name": student["name"],
+                                    "exam_title": exam["title"],
+                                    "exam_code": exam["code"],
+                                    "content": body["content"],
+                                    "status": "pending",
+                                    "resolution": "",
+                                    "version": 1,
+                                }),
+                            );
+                        }
+                        data.set(next);
+                        status.set(
+                            "Demo: đã thêm phúc khảo Chờ xử lí tại chỗ, chưa lưu dữ liệu thật."
+                                .into(),
+                        );
+                    }
+                }
+            });
+        })
+    };
+
+    html! {
+        <>
+            <section class="card">
+                <h3>{"Gửi phúc khảo"}</h3>
+                <p class="hint">{"Chọn lớp, học sinh và đề; không cần nhập ID. Mỗi học sinh chỉ có một phúc khảo đang mở cho cùng một đề."}</p>
+                <form>
+                    { select_field("appeal_class_id", "Lớp", &selected_class, &class_options, values) }
+                    { select_field("appeal_student_id", "Học sinh", &selected_student, &student_options, values) }
+                    { select_field("appeal_exam_id", "Đề kiểm tra", &selected_exam, &exam_options, values) }
+                    <label>{"Nội dung phúc khảo"}
+                        <textarea
+                            value={values.get("appeal_content").cloned().unwrap_or_default()}
+                            placeholder="Ví dụ: Câu 12 em tô B nhưng phiếu ghi sai, nhờ thầy rà lại."
+                            oninput={{
+                                let values = values.clone();
+                                Callback::from(move |e: InputEvent| {
+                                    let input: web_sys::HtmlTextAreaElement = e.target_unchecked_into();
+                                    let mut next = (*values).clone();
+                                    next.insert("appeal_content".into(), input.value());
+                                    values.set(next);
+                                })
+                            }}
+                        />
+                    </label>
+                    <button type="button" class="primary" onclick={submit}>{"Gửi phúc khảo"}</button>
+                </form>
+            </section>
+            <section class="card">
+                <h3>{"Xử lí phúc khảo"}</h3>
+                <p class="hint">{"Chờ xử lí → Đang xem xét → Chấp nhận/Từ chối. Chấp nhận hoặc từ chối phải ghi kết luận; huỷ được khi đang chờ hoặc đang xem xét."}</p>
+                <form>
+                    { input_field("appeal_resolution", "Kết luận của thầy", values) }
+                </form>
+                if appeals.is_empty() {
+                    <div class="empty">{"Chưa có phúc khảo nào."}</div>
+                } else {
+                    <div class="tablewrap"><table>
+                        <thead><tr>
+                            <th>{"Học sinh"}</th><th>{"Lớp"}</th><th>{"Đề"}</th>
+                            <th>{"Nội dung"}</th><th>{"Trạng thái"}</th>
+                            <th>{"Kết luận"}</th><th>{"Thao tác"}</th>
+                        </tr></thead>
+                        <tbody>
+                        { for appeals.iter().map(|row| {
+                            let row = row.clone();
+                            let row_status = row["status"].as_str().unwrap_or_default().to_string();
+                            let actions: Vec<(&'static str, &'static str)> = match row_status.as_str() {
+                                "pending" => vec![("reviewing", "Đang xem xét"), ("cancelled", "Huỷ")],
+                                "reviewing" => vec![("accepted", "Chấp nhận"), ("rejected", "Từ chối"), ("cancelled", "Huỷ")],
+                                _ => Vec::new(),
+                            };
+                            html! {
+                                <tr>
+                                    <td>{format!("{} · {}", show(&row["student_code"]), show(&row["student_name"]))}</td>
+                                    <td>{show(&row["class_name"])}</td>
+                                    <td>{format!("{} · mã {}", show(&row["exam_title"]), show(&row["exam_code"]))}</td>
+                                    <td style="white-space:normal;min-width:220px">{show(&row["content"])}</td>
+                                    <td><span class="badge">{appeal_status_label(&row_status)}</span></td>
+                                    <td style="white-space:normal;min-width:160px">{show(&row["resolution"])}</td>
+                                    <td><div class="links">
+                                        { for actions.into_iter().map(|(to_status, label)| {
+                                            let data = data.clone();
+                                            let status = status.clone();
+                                            let values = values.clone();
+                                            let row = row.clone();
+                                            html! {
+                                                <button type="button" onclick={Callback::from(move |_| {
+                                                    let resolution = values.get("appeal_resolution").cloned().unwrap_or_default().trim().to_string();
+                                                    if matches!(to_status, "accepted" | "rejected") && resolution.chars().count() < 3 {
+                                                        status.set("Chấp nhận/từ chối phải ghi kết luận trước.".into());
+                                                        return;
+                                                    }
+                                                    let id = row["id"].as_i64().unwrap_or(0);
+                                                    let version = row["version"].as_i64().unwrap_or(1);
+                                                    let body = json!({
+                                                        "status": to_status,
+                                                        "expected_version": version,
+                                                        "resolution": resolution,
+                                                    });
+                                                    let data = data.clone();
+                                                    let status = status.clone();
+                                                    spawn_local(async move {
+                                                        match send_json_idem(&format!("/api/appeals/{id}"), &body, true).await {
+                                                            Ok(_) => {
+                                                                status.set(format!("Đã chuyển phúc khảo sang {}.", appeal_status_label(to_status)));
+                                                                load("appeals".into(), data, status);
+                                                            }
+                                                            Err(_) => {
+                                                                let mut next = (*data).clone();
+                                                                if let Some(rows) = next["appeals"].as_array_mut() {
+                                                                    if let Some(item) = rows.iter_mut().find(|r| r["id"].as_i64() == Some(id)) {
+                                                                        item["status"] = json!(to_status);
+                                                                        item["version"] = json!(version + 1);
+                                                                        if !body["resolution"].as_str().unwrap_or_default().is_empty() {
+                                                                            item["resolution"] = body["resolution"].clone();
+                                                                        }
+                                                                    }
+                                                                }
+                                                                data.set(next);
+                                                                status.set(format!("Demo: đã chuyển sang {} tại chỗ, chưa lưu dữ liệu thật.", appeal_status_label(to_status)));
+                                                            }
+                                                        }
+                                                    });
+                                                })}>{label}</button>
+                                            }
+                                        }) }
+                                    </div></td>
+                                </tr>
+                            }
+                        }) }
+                        </tbody>
+                    </table></div>
+                }
+            </section>
+        </>
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_page(
     page: &str,
@@ -801,6 +1177,9 @@ fn render_page(
                 </section>
             </>
         };
+    }
+    if page == "appeals" {
+        return render_appeals(data, values, &status);
     }
     if page == "report" {
         let d = &**data;
