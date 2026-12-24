@@ -5,18 +5,60 @@ use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 
 const CSS: &str = r#"
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f6f3ec;color:#1f2937}
-header{background:#17365d;color:#fff;padding:18px 24px}header h1{margin:0;font-size:28px}header p{margin:6px 0 0;opacity:.88}
-.layout{display:grid;grid-template-columns:250px 1fr;min-height:calc(100vh - 92px)}nav{background:#fff;border-right:1px solid #ddd6c7;padding:14px;display:flex;flex-direction:column;gap:6px}
-nav button,button{background:#eef2f7;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:left;font:inherit}
-nav button.active{background:#17365d;color:#fff}button.primary{background:#b45309;color:#fff;border-color:#92400e;text-align:center}
-main{padding:22px;overflow:auto}.card{background:#fff;border:1px solid #e2ddd0;border-radius:16px;padding:18px;margin-bottom:18px;box-shadow:0 2px 10px #0000000d}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}.stat{font-size:34px;font-weight:800;color:#17365d}
-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end}label{display:flex;flex-direction:column;gap:5px;font-weight:650}
-input{padding:10px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:#fff}table{width:100%;border-collapse:collapse;background:#fff}
-th,td{border-bottom:1px solid #e5e7eb;padding:9px;text-align:left;vertical-align:top}th{background:#eef2f7}.status{white-space:pre-wrap;background:#fff7ed;border:1px solid #fed7aa;padding:12px;border-radius:12px;margin-bottom:16px}
-.links{display:flex;gap:12px;flex-wrap:wrap}.links a{background:#17365d;color:#fff;padding:11px 16px;border-radius:10px;text-decoration:none;font-weight:700}
-.small{color:#64748b}.danger{background:#fef2f2;border-color:#fecaca;color:#991b1b}@media(max-width:760px){.layout{grid-template-columns:1fr}nav{flex-direction:row;flex-wrap:wrap}main{padding:14px}}
+:root{--bg:#f5f4f0;--card:#fff;--ink:#1d1d1f;--muted:#6e6e73;--line:#e8e5de;--accent:#0071e3;--green:#248a3d;--amber:#b25e09;--red:#d70015;--radius:20px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.app{display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh}
+aside{position:sticky;top:0;height:100vh;overflow:auto;background:rgba(251,250,247,.92);backdrop-filter:blur(18px);border-right:1px solid var(--line);padding:22px 16px}
+.brand{display:flex;gap:12px;align-items:center;padding:4px 8px 18px}.logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(145deg,#1d1d1f,#3a3a3c);color:#fff;display:grid;place-items:center;font-weight:800;letter-spacing:.5px}
+.brand h1{font-size:19px;margin:0;letter-spacing:-.02em}.brand p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+.badge{display:inline-flex;align-items:center;gap:6px;background:#eaf6ee;color:var(--green);border:1px solid #cde9d5;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:650}
+.navlabel{color:#98989d;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:18px 10px 8px}
+nav{display:flex;flex-direction:column;gap:3px}
+nav button{appearance:none;border:0;background:transparent;color:#3a3a3c;border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;font:inherit;font-size:14.5px;display:flex;gap:11px;align-items:center;transition:.15s}
+nav button:hover{background:#efede7}nav button.active{background:#1d1d1f;color:#fff;font-weight:650;box-shadow:0 6px 16px rgba(0,0,0,.14)}
+nav .ic{width:22px;text-align:center;font-size:16px;flex:none}
+.sidefoot{margin-top:22px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;font-size:13px;color:var(--muted);line-height:1.5}
+main{padding:30px 34px 48px;max-width:1240px;width:100%;margin:0 auto}
+.topbar{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:22px}
+.eyebrow{color:var(--muted);font-size:13px;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
+h2{font-size:34px;letter-spacing:-.03em;margin:4px 0 6px}.subtitle{color:var(--muted);margin:0;font-size:15.5px;line-height:1.55}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+button{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:10px 18px;cursor:pointer;font:inherit;font-size:14.5px;font-weight:600;transition:.15s}
+button:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;text-align:center}
+button.dark{background:#1d1d1f;border-color:#1d1d1f;color:#fff}
+button.danger{background:#fff5f5;border-color:#ffd7d7;color:var(--red);padding:7px 13px}
+.card{background:var(--card);border:1px solid rgba(0,0,0,.045);border-radius:var(--radius);padding:22px;margin-bottom:18px;box-shadow:0 10px 30px rgba(60,50,30,.055)}
+.card h3{margin:0 0 6px;font-size:18px;letter-spacing:-.015em}.card .hint{color:var(--muted);font-size:13.5px;margin:0 0 16px;line-height:1.55}
+.hero{background:linear-gradient(120deg,#fff 0%,#f3efe6 58%,#e9f2ec 100%);border:1px solid var(--line);border-radius:26px;padding:28px;margin-bottom:18px;display:grid;grid-template-columns:1.5fr 1fr;gap:24px;align-items:center}
+.hero h3{font-size:27px;letter-spacing:-.025em;margin:8px 0}.hero p{color:#515154;line-height:1.65;margin:0}
+.hero .links{margin-top:18px}.today{background:rgba(255,255,255,.78);border:1px solid rgba(0,0,0,.05);border-radius:20px;padding:18px}
+.today h4{margin:0 0 12px;font-size:14px}.today li{margin:10px 0;color:#3a3a3c;font-size:14px;line-height:1.45}.today ul{margin:0;padding-left:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:14px;margin-bottom:18px}
+.statcard{background:#fff;border:1px solid rgba(0,0,0,.045);border-radius:20px;padding:19px;box-shadow:0 10px 30px rgba(60,50,30,.05)}
+.statcard .ic{width:38px;height:38px;border-radius:12px;background:#f5f4f0;display:grid;place-items:center;font-size:19px;margin-bottom:14px}
+.stat{font-size:32px;font-weight:750;letter-spacing:-.03em;line-height:1}.statlabel{color:var(--muted);font-size:13.5px;margin-top:7px}.delta{font-size:12.5px;color:var(--green);font-weight:650;margin-top:8px}
+.two{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}.two .card{margin-bottom:18px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:end}
+label{display:flex;flex-direction:column;gap:7px;font-weight:600;font-size:13.5px;color:#3a3a3c}
+input{padding:12px 14px;border:1px solid #d9d6ce;border-radius:13px;font:inherit;background:#fbfaf8;color:var(--ink);outline:none;transition:.15s}
+input:focus{border-color:var(--accent);background:#fff;box-shadow:0 0 0 4px rgba(0,113,227,.13)}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:16px}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:14.5px}
+th,td{border-bottom:1px solid #efede7;padding:13px 15px;text-align:left;vertical-align:top;white-space:nowrap}
+th{background:#faf9f6;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+tbody tr:hover{background:#fbfaf7}tbody tr:last-child td{border-bottom:0}
+.status{white-space:pre-wrap;background:#fff8ec;border:1px solid #f3dfba;color:#6b4a12;padding:14px 16px;border-radius:16px;margin-bottom:18px;line-height:1.55;font-size:14.5px}
+.links{display:flex;gap:10px;flex-wrap:wrap}.links a{background:#1d1d1f;color:#fff;padding:11px 17px;border-radius:999px;text-decoration:none;font-weight:650;font-size:14.5px}
+.links a.secondary{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.small{color:var(--muted);font-size:13px;line-height:1.6}.empty{text-align:center;color:var(--muted);padding:28px 12px}
+.progress{height:8px;background:#efede7;border-radius:99px;overflow:hidden;margin-top:8px}.progress i{display:block;height:100%;background:linear-gradient(90deg,#34c759,#0071e3);border-radius:99px}
+@media(max-width:900px){.app{grid-template-columns:1fr}aside{position:static;height:auto;padding:16px;border-right:0;border-bottom:1px solid var(--line)}
+.brand{padding-bottom:10px}.sidefoot,.navlabel{display:none}nav{flex-direction:row;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+nav button{white-space:nowrap;padding:9px 13px}nav .ic{display:none}main{padding:22px 16px 40px}h2{font-size:29px}
+.topbar{flex-direction:column}.actions{justify-content:flex-start}.hero,.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){.grid{grid-template-columns:1fr 1fr}.stat{font-size:27px}.card,.hero{padding:18px}}
 "#;
 
 const PAGES: &[(&str, &str, &str)] = &[
@@ -60,6 +102,78 @@ fn page_info(id: &str) -> (&'static str, &'static str) {
         .find(|p| p.0 == id)
         .map(|p| (p.1, p.2))
         .unwrap_or(("Tổng quan", "/api/dashboard"))
+}
+
+fn icon(id: &str) -> &'static str {
+    match id {
+        "dashboard" => "⌂",
+        "classes" => "▦",
+        "students" => "◎",
+        "questions" => "?",
+        "exams" => "✎",
+        "report" => "◔",
+        "gradebook" => "▤",
+        "timetable" => "◷",
+        "lesson-log" => "☰",
+        "attendance" => "✓",
+        "violations" => "!",
+        "comments" => "✦",
+        "guardians" => "♡",
+        "student-documents" => "▣",
+        "funds" => "₫",
+        "fund-payments" => "↓",
+        "fund-expenses" => "↑",
+        "tuition-fees" => "₫",
+        "bank-accounts" => "▭",
+        "bank-transactions" => "⇄",
+        "plans" => "▦",
+        "announcements" => "♪",
+        "appeals" => "↺",
+        "integrations" => "✧",
+        _ => "•",
+    }
+}
+
+fn subtitle(page: &str) -> &'static str {
+    match page {
+        "dashboard" => "Việc hôm nay, lớp học và những điểm cần thầy để ý, gom trong một màn hình.",
+        "classes" => "Quản lí lớp, sĩ số và ghi chú chủ nhiệm.",
+        "students" => "Danh sách học sinh, mã số và lớp đang học.",
+        "questions" => "Ngân hàng câu hỏi theo môn, chương, phần và mức độ.",
+        "exams" => "Tạo đề, chấm 40-8-6 và xem câu học sinh hay sai.",
+        "report" => "Phổ điểm, câu sai nhiều và học sinh cần hỗ trợ.",
+        "gradebook" => "Điểm từng cột, tự tính trung bình và cảnh báo điểm thấp.",
+        "attendance" => "Có mặt, vắng có phép, vắng không phép và đi muộn.",
+        "tuition-fees" => "Học phí từng em: đã đóng, còn thiếu, quá hạn và biên nhận.",
+        "guardians" => "Liên hệ phụ huynh, Zalo và mẫu tin nhắn thầy duyệt trước khi gửi.",
+        "plans" => "Lịch nghỉ lễ, Tết, học bù, kiểm tra và họp phụ huynh.",
+        _ => "Dữ liệu mẫu ẩn danh. Dữ liệu thật chỉ đưa lên sau khi có đăng nhập và phân quyền.",
+    }
+}
+
+fn demo_data(page: &str) -> Value {
+    match page {
+        "dashboard" => {
+            json!({"classes": 4, "students": 168, "questions": 1250, "exams": 24, "results": 312, "avg_score": 7.18})
+        }
+        "classes" => json!([
+            {"id":1,"name":"12A10","note":"Chủ nhiệm · 33 học sinh"},
+            {"id":2,"name":"12A7","note":"Hoá học · 51 học sinh"},
+            {"id":3,"name":"12A8","note":"Hoá học"},
+            {"id":4,"name":"11A5","note":"Hoá học"}
+        ]),
+        "students" => json!([
+            {"id":1,"code":"HS01","name":"Học sinh mẫu 01","class_name":"12A10"},
+            {"id":2,"code":"HS02","name":"Học sinh mẫu 02","class_name":"12A10"},
+            {"id":3,"code":"HS03","name":"Học sinh mẫu 03","class_name":"12A7"}
+        ]),
+        "report" => json!({
+            "bands": {"Dưới 5": 6, "5 đến dưới 6,5": 18, "6,5 đến dưới 8": 42, "8 trở lên": 21},
+            "most_wrong": [{"content":"Điện phân dung dịch NaCl","wrong_questions":"31/84 lượt sai"},{"content":"Tín chỉ carbon","wrong_questions":"28/84 lượt sai"}],
+            "results": [{"student":"HS01","exam":"Đề mẫu 101","total":8.25},{"student":"HS02","exam":"Đề mẫu 101","total":6.75}]
+        }),
+        _ => json!([]),
+    }
 }
 
 fn fields(page: &str) -> &'static [(&'static str, &'static str)] {
@@ -394,7 +508,13 @@ fn load(page: String, data: UseStateHandle<Value>, status: UseStateHandle<String
         let (_, url) = page_info(&page);
         match fetch_json(url).await {
             Ok(v) => data.set(v),
-            Err(e) => status.set(format!("Không tải được dữ liệu: {e}")),
+            Err(_) => {
+                data.set(demo_data(&page));
+                status.set(
+                    "Bản demo dữ liệu mẫu ẩn danh. Backend chưa nối nên chưa lưu dữ liệu thật."
+                        .into(),
+                );
+            }
         }
     });
 }
@@ -534,35 +654,57 @@ fn app() -> Html {
     html! {
         <>
             <style>{CSS}</style>
-            <header>
-                <h1>{"KIM Teacher"}</h1>
-                <p>{"Giao diện Rust WebAssembly · Backend Rust Axum · SQLite · Dữ liệu mẫu ẩn danh"}</p>
-                <p class="small"><a href="/auth/google/start">{"Đăng nhập Google"}</a>{" · Demo dữ liệu giả, chưa đưa dữ liệu học sinh thật lên mạng"}</p>
-            </header>
-            <div class="layout">
-                <nav>
-                    { for PAGES.iter().map(|(id, name, _)| {
-                        let page = page.clone();
-                        let values = values.clone();
-                        let status = status.clone();
-                        let id_owned = (*id).to_string();
-                        let active = current == *id;
-                        html! {
-                            <button class={if active {"active"} else {""}} onclick={Callback::from(move |_| {
-                                values.set(HashMap::new());
-                                status.set(String::new());
-                                page.set(id_owned.clone());
-                            })}>{*name}</button>
-                        }
-                    }) }
-                </nav>
+            <div class="app">
+                <aside>
+                    <div class="brand">
+                        <div class="logo">{"K"}</div>
+                        <div>
+                            <h1>{"KIM Teacher"}</h1>
+                            <p>{"App giáo viên · Rust"}</p>
+                        </div>
+                    </div>
+                    <span class="badge">{"● Demo dữ liệu mẫu"}</span>
+                    <div class="navlabel">{"Quản lí lớp"}</div>
+                    <nav>
+                        { for PAGES.iter().map(|(id, name, _)| {
+                            let page = page.clone();
+                            let values = values.clone();
+                            let status = status.clone();
+                            let id_owned = (*id).to_string();
+                            let active = current == *id;
+                            html! {
+                                <button class={if active {"active"} else {""}} onclick={Callback::from(move |_| {
+                                    values.set(HashMap::new());
+                                    status.set(String::new());
+                                    page.set(id_owned.clone());
+                                })}>
+                                    <span class="ic">{icon(id)}</span><span>{*name}</span>
+                                </button>
+                            }
+                        }) }
+                    </nav>
+                    <div class="sidefoot">
+                        {"Dữ liệu thật chỉ đưa lên sau khi có đăng nhập, phân quyền và sao lưu khôi phục đạt."}
+                        <br/><a href="/auth/google/start">{"Đăng nhập Google"}</a>
+                    </div>
+                </aside>
                 <main>
-                    <h2>{title}</h2>
+                    <div class="topbar">
+                        <div>
+                            <div class="eyebrow">{"KIM Teacher"}</div>
+                            <h2>{title}</h2>
+                            <p class="subtitle">{subtitle(&current)}</p>
+                        </div>
+                        <div class="actions">
+                            <a href="https://kimkenpkl.github.io/kim-grade/" target="_blank"><button class="dark">{"Mở KIM Grade"}</button></a>
+                            <a href="/api/export" target="_blank"><button>{"Xuất dữ liệu"}</button></a>
+                        </div>
+                    </div>
                     if !status.is_empty() {
                         <div class="status">{(*status).clone()}</div>
                     }
                     { render_page(&current, &data, &values, submit, grade, search, parent_template, page.clone(), status.clone()) }
-                    <p class="small">{format!("API đang dùng: {endpoint}. Không đưa dữ liệu học sinh thật lên mạng trước khi có đăng nhập và phân quyền.")}</p>
+                    <p class="small">{format!("API: {endpoint} · Giao diện Rust WebAssembly · Không nhập dữ liệu học sinh thật vào bản demo.")}</p>
                 </main>
             </div>
         </>
@@ -585,22 +727,51 @@ fn render_page(
         let d = &**data;
         return html! {
             <>
-                <section class="grid">
-                    { stat("Lớp", &d["classes"]) }
-                    { stat("Học sinh", &d["students"]) }
-                    { stat("Câu hỏi", &d["questions"]) }
-                    { stat("Đề", &d["exams"]) }
-                    { stat("Bài đã chấm", &d["results"]) }
-                    { stat("Điểm trung bình", &d["avg_score"]) }
-                </section>
-                <section class="card">
-                    <h3>{"Liên kết hệ sinh thái"}</h3>
-                    <div class="links">
-                        <a href="https://kimkenpkl.github.io/kim-grade/" target="_blank">{"KIM Grade: chấm phiếu, QR"}</a>
-                        <a href="https://kimkenpkl.github.io/phongthi247/" target="_blank">{"phongthi247: thi thử online"}</a>
-                        <a href="/api/export" target="_blank">{"Xuất JSON toàn bộ"}</a>
+                <section class="hero">
+                    <div>
+                        <span class="badge">{"Hôm nay"}</span>
+                        <h3>{"Chào thầy, lớp mình đang ổn."}</h3>
+                        <p>{"Xem nhanh điểm danh, bài đã chấm, học phí còn thiếu và câu học sinh hay sai. Mọi thứ gom lại để thầy xử lí trong vài phút."}</p>
+                        <div class="links">
+                            <a href="https://kimkenpkl.github.io/kim-grade/" target="_blank">{"Chấm phiếu KIM Grade"}</a>
+                            <a class="secondary" href="https://kimkenpkl.github.io/phongthi247/" target="_blank">{"Thi thử phongthi247"}</a>
+                        </div>
+                    </div>
+                    <div class="today">
+                        <h4>{"Cần để ý"}</h4>
+                        <ul>
+                            <li>{"Phần III còn yếu: điện phân, tín chỉ carbon, quặng luyện thép."}</li>
+                            <li>{"Kiểm tra học phí còn thiếu trước khi nhắc phụ huynh."}</li>
+                            <li>{"Sao lưu dữ liệu sau mỗi đợt chấm bài."}</li>
+                        </ul>
                     </div>
                 </section>
+                <section class="grid">
+                    { stat("▦", "Lớp học", &d["classes"], "Đang quản lí") }
+                    { stat("◎", "Học sinh", &d["students"], "Dữ liệu mẫu") }
+                    { stat("?", "Câu hỏi", &d["questions"], "Ngân hàng đề") }
+                    { stat("✎", "Đề kiểm tra", &d["exams"], "Đã tạo") }
+                    { stat("✓", "Bài đã chấm", &d["results"], "40-8-6") }
+                    { stat("◔", "Điểm trung bình", &d["avg_score"], "Thang 10") }
+                </section>
+                <div class="two">
+                    <section class="card">
+                        <h3>{"Tiến độ ôn tập"}</h3>
+                        <p class="hint">{"Mẫu minh hoạ cách theo dõi từng lớp."}</p>
+                        <p>{"12A10"}<span class="progress"><i style="width:72%"></i></span></p>
+                        <p>{"12A7"}<span class="progress"><i style="width:81%"></i></span></p>
+                        <p>{"11A5"}<span class="progress"><i style="width:58%"></i></span></p>
+                    </section>
+                    <section class="card">
+                        <h3>{"Hệ sinh thái KIM"}</h3>
+                        <p class="hint">{"Chấm phiếu, thi thử và quản lí lớp nối với nhau."}</p>
+                        <div class="links">
+                            <a href="https://kimkenpkl.github.io/kim-grade/" target="_blank">{"KIM Grade"}</a>
+                            <a class="secondary" href="https://kimkenpkl.github.io/phongthi247/" target="_blank">{"phongthi247"}</a>
+                            <a class="secondary" href="/api/export" target="_blank">{"Xuất JSON"}</a>
+                        </div>
+                    </section>
+                </div>
             </>
         };
     }
@@ -643,7 +814,7 @@ fn render_page(
             }
             if !fields(page).is_empty() {
                 <section class="card">
-                    <h3>{if page == "exams" {"Tạo đề hoặc chấm bài"} else {"Thêm dữ liệu"}}</h3>
+                    <h3>{if page == "exams" {"Tạo đề hoặc chấm bài"} else {"Thêm dữ liệu"}}</h3><p class="hint">{"Điền thông tin rồi bấm lưu. Bản demo chưa ghi dữ liệu thật."}</p>
                     <form>
                         { for fields(page).iter().map(|(key, name)| input_field(key, name, values)) }
                         <button type="button" class="primary" onclick={submit}>
@@ -665,18 +836,20 @@ fn render_page(
                 </section>
             }
             <section class="card">
-                <h3>{"Danh sách"}</h3>
+                <h3>{"Danh sách"}</h3><p class="hint">{"Dữ liệu mẫu ẩn danh để xem bố cục bảng."}</p>
                 { render_table(data, page, data, &page_state, &status) }
             </section>
         </>
     }
 }
 
-fn stat(name: &str, value: &Value) -> Html {
+fn stat(icon_text: &str, name: &str, value: &Value, sub: &str) -> Html {
     html! {
-        <section class="card">
+        <section class="statcard">
+            <div class="ic">{icon_text}</div>
             <div class="stat">{show(value)}</div>
-            <div>{name}</div>
+            <div class="statlabel">{name}</div>
+            <div class="delta">{sub}</div>
         </section>
     }
 }
@@ -704,7 +877,7 @@ fn render_value(value: &Value) -> Html {
     match value {
         Value::Object(map) => html! {
             <div class="grid">
-                { for map.iter().map(|(k, v)| stat(&label(k), v)) }
+                { for map.iter().map(|(k, v)| stat("•", &label(k), v, "")) }
             </div>
         },
         _ => html! { <p>{show(value)}</p> },
@@ -719,10 +892,10 @@ fn render_table(
     status: &UseStateHandle<String>,
 ) -> Html {
     let Some(rows) = value.as_array() else {
-        return html! { <p>{"Chưa có dữ liệu."}</p> };
+        return html! { <div class="empty">{"Chưa có dữ liệu mẫu cho mục này."}</div> };
     };
     if rows.is_empty() {
-        return html! { <p>{"Chưa có dữ liệu."}</p> };
+        return html! { <div class="empty">{"Chưa có dữ liệu mẫu cho mục này."}</div> };
     }
     let columns: Vec<String> = rows[0]
         .as_object()
@@ -730,7 +903,7 @@ fn render_table(
         .unwrap_or_default();
     let can_delete = matches!(page, "classes" | "students" | "questions");
     html! {
-        <div style="overflow:auto">
+        <div class="tablewrap">
         <table>
             <thead><tr>
                 { for columns.iter().map(|c| html! { <th>{label(c)}</th> }) }
