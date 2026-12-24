@@ -1,7 +1,3 @@
-# Dữ liệu lớp 12A10 ẩn danh
+# Dữ liệu lớp học
 
-Nguồn cấu trúc: repo `KimKenPkl/ke-hoach-12A10-web` và `KimKenPkl/bao-diem-12A10-web`.
-
-Bản demo chỉ lấy cấu trúc lớp 12A10, sĩ số 33 và các môn Toán, Hoá, Sinh, Văn. Học sinh được mã hoá HS01–HS33.
-
-Không đưa họ tên, điểm thật, số điện thoại, CCCD, địa chỉ hoặc thông tin phụ huynh lên repo public và GitHub Pages. Dữ liệu thật chỉ nhập sau khi có đăng nhập, phân quyền và sao lưu khôi phục đạt.
+Bản chính thức không chứa dữ liệu mẫu hoặc dữ liệu ẩn danh trong giao diện, seed hay migration. Dữ liệu thật chỉ nhập vào D1 sau khi Cloudflare Access, phân quyền, sao lưu và khôi phục đã kiểm chứng. Không đưa họ tên, điểm, số điện thoại, CCCD hay địa chỉ học sinh lên repo public hoặc GitHub Pages.

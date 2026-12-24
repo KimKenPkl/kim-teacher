@@ -662,7 +662,7 @@ async fn me(user: Option<Extension<auth::CurrentUser>>) -> ApiResult {
             "student_id": u.student_id, "auth_required": auth::auth_required()
         }))),
         None => Ok(Json(json!({
-            "email": Value::Null, "role": "demo",
+            "email": Value::Null, "role": "unauthenticated",
             "auth_required": auth::auth_required()
         }))),
     }

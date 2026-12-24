@@ -21,6 +21,7 @@ migrations_dir = "migrations"
 
 [vars]
 AUTH_REQUIRED = "1"
+APP_ENV = "production"
 # ADMIN_EMAIL dat bang wrangler secret/vars khi deploy, khong ghi email that vao repo.
 # Dang nhap: Cloudflare Access (Zero Trust) + Google, allowlist email thay.
 # R2 khong dung vi kich hoat can phuong thuc thanh toan.

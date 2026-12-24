@@ -41,7 +41,7 @@ Vượt hạn mức Workers/D1 thì lỗi tới 00:00 UTC, không tự trừ ti�
 1. Tạo tài khoản Cloudflare, bật Zero Trust Access, allowlist đúng email thầy.
 2. Tạo D1 `kim-teacher`, điền `database_id`, chạy migration.
 3. Đặt biến `ADMIN_EMAIL` trên host, không ghi vào repo.
-4. Deploy thử dữ liệu giả, kiểm tra đăng nhập, phân quyền, xuất sao lưu, rồi mới nhập dữ liệu thật từng lớp.
+4. Deploy với D1 trống, kiểm tra đăng nhập, phân quyền, xuất sao lưu/khôi phục, rồi mới nhập dữ liệu thật từng lớp.
 
 Chưa đăng ký, chưa deploy, chưa thêm thẻ trong giai đoạn viết code này.
 
@@ -91,7 +91,7 @@ Suy luận của kimken, không phải lời Sarah. Đã áp vào code:
   Audit bất biến và idempotency ghi cùng D1 batch với thay đổi trạng thái.
   Một học sinh chỉ có một phúc khảo đang mở cho cùng một đề.
 - Frontend chọn lớp/học sinh/đề từ `/api/appeals/options`, không nhập ID thô.
-  Bản Pages demo dùng dữ liệu ẩn danh và thao tác tại chỗ khi chưa có backend;
+  Frontend bản chính thức không có dữ liệu mẫu/fallback tại chỗ; chưa có backend thì trạng thái trống và báo chưa kết nối;
   chưa deploy Cloudflare, chưa nhập dữ liệu thật.
 
 ## Điểm danh theo tiết + Sổ đầu bài (module Dot, tích hợp Rust 24/12/2026)

@@ -619,7 +619,10 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 json!({"email": email, "role": user.role, "student_id": user.student_id}),
                 200,
             ),
-            None => json_response(json!({"email": Value::Null, "role": "demo"}), 200),
+            None => json_response(
+                json!({"email": Value::Null, "role": "unauthenticated"}),
+                200,
+            ),
         },
         (Method::Get, "/api/dashboard") => {
             #[derive(Deserialize)]
@@ -627,12 +630,6 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 n: i64,
             }
             let mut out = serde_json::Map::new();
-            out.insert("_manifest".into(), json!({
-                "schema_version": 2,
-                "note": "Ma hoa file nay truoc khi dua len Drive; khoa tach rieng.                          Khoi phuc vao D1 rieng, doi chieu so dong/tong tien/diem roi moi dung.",
-                "money": "cot *_vnd so nguyen dong",
-                "score": "cot *_centi diem phan tram nguyen",
-            }));
             for table in ["classes", "students", "questions", "exams", "results"] {
                 let n = db
                     .prepare(format!("SELECT COUNT(*) AS n FROM {table}"))
@@ -642,6 +639,20 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                     .unwrap_or(0);
                 out.insert(table.into(), json!(n));
             }
+            #[derive(Deserialize)]
+            struct Avg {
+                avg_score: Option<f64>,
+            }
+            let avg = db
+                .prepare("SELECT AVG(total) AS avg_score FROM results")
+                .first::<Avg>(None)
+                .await?
+                .and_then(|r| r.avg_score);
+            out.insert(
+                "avg_score".into(),
+                avg.map(|v| json!((v * 100.0).round() / 100.0))
+                    .unwrap_or(Value::Null),
+            );
             json_response(Value::Object(out), 200)
         }
         (Method::Get, "/api/classes") => {
@@ -1160,12 +1171,6 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 return json_response(json!({"error": "Chỉ admin xuất sao lưu"}), 403);
             }
             let mut out = serde_json::Map::new();
-            out.insert("_manifest".into(), json!({
-                "schema_version": 2,
-                "note": "Ma hoa file nay truoc khi dua len Drive; khoa tach rieng.                          Khoi phuc vao D1 rieng, doi chieu so dong/tong tien/diem roi moi dung.",
-                "money": "cot *_vnd so nguyen dong",
-                "score": "cot *_centi diem phan tram nguyen",
-            }));
             for table in [
                 "classes",
                 "students",

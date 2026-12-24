@@ -2,7 +2,7 @@
 
 App giáo viên viết toàn bộ bằng Rust: backend Axum, giao diện Yew WebAssembly, ngân hàng đề, quản lí lớp/học sinh, tạo đề, chấm 40-8-6, báo cáo phổ điểm/câu sai nhiều, mẫu thông báo phụ huynh, liên kết thi thử phongthi247 và chấm phiếu KIM Grade.
 
-Tên project đề xuất: **KIM Teacher**, repo đề xuất `KimKenPkl/kim-teacher`. Dự án cộng đồng không kinh phí: demo dữ liệu giả trên GitHub Pages, app thật online Cloudflare Workers + D1, bản Axum local làm dự phòng, dữ liệu thật không đưa lên Railway Free.
+Tên project đề xuất: **KIM Teacher**, repo đề xuất `KimKenPkl/kim-teacher`. Dự án cộng đồng không kinh phí: bản chính thức online Cloudflare Workers + D1 + Access; GitHub Pages chỉ là bản giao diện trống chờ backend, không dữ liệu mẫu, bản Axum local làm dự phòng, dữ liệu thật không đưa lên Railway Free.
 
 ## Chạy một lệnh
 
@@ -10,7 +10,7 @@ Tên project đề xuất: **KIM Teacher**, repo đề xuất `KimKenPkl/kim-tea
 ./run.sh
 ```
 
-Mở http://localhost:3000. `run.sh` build giao diện Yew bằng Trunk rồi chạy backend Axum. Lần đầu tự tạo SQLite `data/kim-teacher.db` và dữ liệu mẫu ẩn danh 12A10.
+Mở http://localhost:3000. `run.sh` build giao diện Yew bằng Trunk rồi chạy backend Axum. Lần đầu tự tạo SQLite `data/kim-teacher.db` trống, không seed dữ liệu mẫu.
 
 Chạy thủ công: `cargo run --release`. Đổi cổng: `PORT=8080 cargo run --release`.
 
@@ -35,7 +35,7 @@ KIM Teacher không thay hai app đó ngay; nó là lõi quản lí Rust, link qu
 ## Deploy
 
 - Backend: `docker compose up --build` hoặc binary Rust trên VPS/Fly.io/Render; SQLite file trong volume `data/`.
-- GitHub Pages: chỉ host trang giới thiệu/demo tĩnh; app thật cần backend Axum phục vụ frontend + API cùng domain. Không đưa đáp án/dữ liệu học sinh lên Pages công khai.
+- GitHub Pages: chỉ host giao diện tĩnh trống; bản chính thức chạy Cloudflare Worker phục vụ frontend + API cùng origin sau Access. Không đưa dữ liệu học sinh lên Pages công khai.
 
 ## Kiểm tra
 

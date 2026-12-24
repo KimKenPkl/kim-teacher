@@ -70,8 +70,8 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("report", "Báo cáo", "/api/report"),
     ("gradebook", "Sổ điểm", "/api/gradebook"),
     ("timetable", "Thời khoá biểu", "/api/timetable"),
-    ("lesson-log", "Sổ đầu bài", "/api/lesson-log"),
-    ("attendance", "Điểm danh, chuyên cần", "/api/attendance"),
+    ("lesson-log", "Sổ đầu bài", "/api/classes"),
+    ("attendance", "Điểm danh, chuyên cần", "/api/classes"),
     ("violations", "Vi phạm", "/api/violations"),
     ("comments", "Nhận xét học tập", "/api/comments"),
     ("guardians", "Phụ huynh, Zalo", "/api/guardians"),
@@ -148,61 +148,28 @@ fn subtitle(page: &str) -> &'static str {
         "guardians" => "Liên hệ phụ huynh, Zalo và mẫu tin nhắn thầy duyệt trước khi gửi.",
         "plans" => "Lịch nghỉ lễ, Tết, học bù, kiểm tra và họp phụ huynh.",
         "appeals" => "Học sinh gửi phúc khảo, thầy xem xét và chốt kết luận theo từng đề.",
-        _ => "Dữ liệu mẫu ẩn danh. Dữ liệu thật chỉ đưa lên sau khi có đăng nhập và phân quyền.",
+        _ => "Dữ liệu thật từ máy chủ, hiển thị theo quyền đăng nhập của thầy.",
     }
 }
 
-fn demo_data(page: &str) -> Value {
+fn empty_data(page: &str) -> Value {
     match page {
         "dashboard" => {
-            json!({"classes": 4, "students": 168, "questions": 1250, "exams": 24, "results": 312, "avg_score": 7.18})
+            json!({"classes": 0, "students": 0, "questions": 0, "exams": 0, "results": 0, "avg_score": Value::Null})
         }
-        "classes" => json!([
-            {"id":1,"name":"12A10","note":"Chủ nhiệm · 33 học sinh"},
-            {"id":2,"name":"12A7","note":"Hoá học · 51 học sinh"},
-            {"id":3,"name":"12A8","note":"Hoá học"},
-            {"id":4,"name":"11A5","note":"Hoá học"}
-        ]),
-        "students" => {
-            // Cấu trúc lớp lấy từ repo 12A10 của thầy, ẩn danh hoá HS01–HS33.
-            // Không đưa họ tên, điểm, SĐT, CCCD hay địa chỉ thật lên Pages public.
-            let students: Vec<Value> = (1..=33)
-                .map(|id| {
-                    json!({
-                        "id": id,
-                        "code": format!("HS{id:02}"),
-                        "name": format!("Học sinh ẩn danh {id:02}"),
-                        "class_name": "12A10",
-                        "subjects": "Toán · Hoá · Sinh · Văn"
-                    })
-                })
-                .collect();
-            Value::Array(students)
+        "appeals" => {
+            json!({"options": {"classes": [], "students": [], "exams": []}, "appeals": []})
         }
-        "appeals" => json!({
-            "options": {
-                "classes": [{"id":1,"name":"12A10"},{"id":2,"name":"12A7"}],
-                "students": [
-                    {"id":1,"class_id":1,"class_name":"12A10","code":"HS01","name":"Học sinh ẩn danh 01"},
-                    {"id":2,"class_id":1,"class_name":"12A10","code":"HS02","name":"Học sinh ẩn danh 02"},
-                    {"id":3,"class_id":2,"class_name":"12A7","code":"HS03","name":"Học sinh ẩn danh 03"}
-                ],
-                "exams": [
-                    {"id":1,"title":"Hoá học Lần 13","code":"101"},
-                    {"id":2,"title":"Đề cương CK1 Hoá","code":"102"}
-                ]
-            },
-            "appeals": [
-                {"id":1,"class_id":1,"class_name":"12A10","student_id":1,"student_code":"HS01","student_name":"Học sinh ẩn danh 01","exam_id":1,"exam_title":"Hoá học Lần 13","exam_code":"101","content":"Câu 12 em tô B nhưng phiếu ghi sai, nhờ thầy rà lại.","status":"pending","resolution":"","version":1},
-                {"id":2,"class_id":1,"class_name":"12A10","student_id":2,"student_code":"HS02","student_name":"Học sinh ẩn danh 02","exam_id":1,"exam_title":"Hoá học Lần 13","exam_code":"101","content":"Phần II câu 3 ý c em làm đúng, nhờ thầy kiểm tra lại.","status":"reviewing","resolution":"","version":2}
-            ]
-        }),
-        "report" => json!({
-            "bands": {"Dưới 5": 6, "5 đến dưới 6,5": 18, "6,5 đến dưới 8": 42, "8 trở lên": 21},
-            "most_wrong": [{"content":"Điện phân dung dịch NaCl","wrong_questions":"31/84 lượt sai"},{"content":"Tín chỉ carbon","wrong_questions":"28/84 lượt sai"}],
-            "results": [{"student":"HS01","exam":"Đề mẫu 101","total":8.25},{"student":"HS02","exam":"Đề mẫu 101","total":6.75}]
-        }),
+        "report" => json!({"bands": {}, "most_wrong": [], "results": []}),
         _ => json!([]),
+    }
+}
+
+fn api_error_message(error: &str) -> String {
+    if error.contains("401") || error.to_lowercase().contains("unauthorized") {
+        "Chưa đăng nhập hoặc phiên đã hết hạn. Thầy đăng nhập Google qua Cloudflare Access để dùng bản chính thức.".into()
+    } else {
+        "Chưa kết nối được máy chủ dữ liệu. Bản chính thức không hiển thị dữ liệu mẫu; thầy kiểm tra Worker/D1/Access đã deploy chưa.".into()
     }
 }
 
@@ -252,22 +219,13 @@ fn fields(page: &str) -> &'static [(&'static str, &'static str)] {
             ("room", "Phòng"),
             ("note", "Ghi chú"),
         ],
-        "lesson-log" => &[
-            ("date", "Ngày"),
-            ("period", "Tiết"),
-            ("class_name", "Lớp"),
+        "lesson-log" | "attendance" => &[
+            ("class_id", "ID lớp (xem danh sách bên dưới)"),
+            ("lesson_date", "Ngày YYYY-MM-DD"),
+            ("period", "Tiết 1-20"),
             ("subject", "Môn"),
             ("lesson", "Tên bài"),
-            ("present", "Sĩ số có mặt"),
-            ("absent", "Học sinh vắng"),
             ("comment", "Nhận xét tiết"),
-        ],
-        "attendance" => &[
-            ("student_id", "ID học sinh"),
-            ("date", "Ngày"),
-            ("period", "Tiết"),
-            ("status", "Có mặt/Vắng có phép/Vắng không phép/Đi muộn"),
-            ("note", "Ghi chú"),
         ],
         "violations" => &[
             ("student_id", "ID học sinh"),
@@ -505,7 +463,18 @@ fn show(v: &Value) -> String {
 
 async fn fetch_json(url: &str) -> Result<Value, String> {
     let resp = Request::get(url).send().await.map_err(|e| e.to_string())?;
-    resp.json::<Value>().await.map_err(|e| e.to_string())
+    let status = resp.status();
+    let value = resp.json::<Value>().await.map_err(|e| e.to_string())?;
+    if (200..300).contains(&status) {
+        Ok(value)
+    } else {
+        Err(format!(
+            "HTTP {status}: {}",
+            value["error"]["message"]
+                .as_str()
+                .unwrap_or("Máy chủ từ chối yêu cầu.")
+        ))
+    }
 }
 
 fn csrf_token() -> String {
@@ -530,7 +499,18 @@ async fn post_json(url: &str, payload: &Value) -> Result<Value, String> {
         .send()
         .await
         .map_err(|e| e.to_string())?;
-    resp.json::<Value>().await.map_err(|e| e.to_string())
+    let status = resp.status();
+    let value = resp.json::<Value>().await.map_err(|e| e.to_string())?;
+    if (200..300).contains(&status) {
+        Ok(value)
+    } else {
+        Err(format!(
+            "HTTP {status}: {}",
+            value["error"]["message"]
+                .as_str()
+                .unwrap_or("Máy chủ từ chối yêu cầu.")
+        ))
+    }
 }
 
 fn load(page: String, data: UseStateHandle<Value>, status: UseStateHandle<String>) {
@@ -544,22 +524,16 @@ fn load(page: String, data: UseStateHandle<Value>, status: UseStateHandle<String
                     return;
                 }
             }
-            data.set(demo_data(&page));
-            status.set(
-                "Bản demo phúc khảo dữ liệu mẫu ẩn danh. Backend chưa nối nên thao tác chỉ hiện tại chỗ, chưa lưu dữ liệu thật."
-                    .into(),
-            );
+            data.set(empty_data(&page));
+            status.set(api_error_message("appeals"));
             return;
         }
         let (_, url) = page_info(&page);
         match fetch_json(url).await {
             Ok(v) => data.set(v),
-            Err(_) => {
-                data.set(demo_data(&page));
-                status.set(
-                    "Bản demo dữ liệu mẫu ẩn danh. Backend chưa nối nên chưa lưu dữ liệu thật."
-                        .into(),
-                );
+            Err(e) => {
+                data.set(empty_data(&page));
+                status.set(api_error_message(&e));
             }
         }
     });
@@ -666,7 +640,18 @@ fn app() -> Html {
             let data = data.clone();
             let status = status.clone();
             spawn_local(async move {
-                match post_json(url, &body).await {
+                let result = if matches!(p.as_str(), "attendance" | "lesson-log") {
+                    let class_id = body["class_id"].as_f64().unwrap_or(0.0) as i64;
+                    send_json_idem(
+                        &format!("/api/class-session/v1/classes/{class_id}/sessions"),
+                        &body,
+                        false,
+                    )
+                    .await
+                } else {
+                    post_json(url, &body).await
+                };
+                match result {
                     Ok(v) => {
                         status.set(format!("Đã lưu: {}", show(&v)));
                         load(p, data, status);
@@ -752,7 +737,7 @@ fn app() -> Html {
                             <p>{"App giáo viên · Rust"}</p>
                         </div>
                     </div>
-                    <span class="badge">{"● Demo dữ liệu mẫu"}</span>
+                    <span class="badge">{"● Bản chính thức"}</span>
                     <div class="navlabel">{"Quản lí lớp"}</div>
                     <nav>
                         { for PAGES.iter().map(|(id, name, _)| {
@@ -773,7 +758,7 @@ fn app() -> Html {
                         }) }
                     </nav>
                     <div class="sidefoot">
-                        {"Dữ liệu thật chỉ đưa lên sau khi có đăng nhập, phân quyền và sao lưu khôi phục đạt."}
+                        {"Dữ liệu thật chỉ hiển thị sau khi đăng nhập và đúng phân quyền."}
                         <br/><a href="/auth/google/start">{"Đăng nhập Google"}</a>
                     </div>
                 </aside>
@@ -793,7 +778,7 @@ fn app() -> Html {
                         <div class="status">{(*status).clone()}</div>
                     }
                     { render_page(&current, &data, &values, submit, grade, search, parent_template, page.clone(), status.clone()) }
-                    <p class="small">{format!("API: {endpoint} · Giao diện Rust WebAssembly · Không nhập dữ liệu học sinh thật vào bản demo.")}</p>
+                    <p class="small">{format!("API: {endpoint} · Giao diện Rust WebAssembly · Dữ liệu thật từ Worker/D1 sau đăng nhập.")}</p>
                 </main>
             </div>
         </>
@@ -900,21 +885,6 @@ fn render_appeals(
         let class_id = selected_class.clone();
         let student_id = selected_student.clone();
         let exam_id = selected_exam.clone();
-        let class_name = classes
-            .iter()
-            .find(|c| show(&c["id"]) == class_id)
-            .map(|c| show(&c["name"]))
-            .unwrap_or_default();
-        let student = students
-            .iter()
-            .find(|s| show(&s["id"]) == student_id)
-            .cloned()
-            .unwrap_or(Value::Null);
-        let exam = exams
-            .iter()
-            .find(|e| show(&e["id"]) == exam_id)
-            .cloned()
-            .unwrap_or(Value::Null);
         Callback::from(move |_| {
             let content = values
                 .get("appeal_content")
@@ -934,47 +904,13 @@ fn render_appeals(
             });
             let data = data.clone();
             let status = status.clone();
-            let class_name = class_name.clone();
-            let student = student.clone();
-            let exam = exam.clone();
             spawn_local(async move {
                 match send_json_idem("/api/appeals", &body, false).await {
                     Ok(_) => {
                         status.set("Đã gửi phúc khảo, trạng thái Chờ xử lí.".into());
                         load("appeals".into(), data, status);
                     }
-                    Err(_) => {
-                        // Pages demo chưa có backend: hiện tại chỗ, ghi rõ chưa lưu thật.
-                        let mut next = (*data).clone();
-                        if let Some(rows) = next["appeals"].as_array_mut() {
-                            let id = rows
-                                .iter()
-                                .filter_map(|r| r["id"].as_i64())
-                                .max()
-                                .unwrap_or(0)
-                                + 1;
-                            rows.insert(
-                                0,
-                                json!({
-                                    "id": id,
-                                    "class_name": class_name,
-                                    "student_code": student["code"],
-                                    "student_name": student["name"],
-                                    "exam_title": exam["title"],
-                                    "exam_code": exam["code"],
-                                    "content": body["content"],
-                                    "status": "pending",
-                                    "resolution": "",
-                                    "version": 1,
-                                }),
-                            );
-                        }
-                        data.set(next);
-                        status.set(
-                            "Demo: đã thêm phúc khảo Chờ xử lí tại chỗ, chưa lưu dữ liệu thật."
-                                .into(),
-                        );
-                    }
+                    Err(e) => status.set(api_error_message(&e)),
                 }
             });
         })
@@ -1067,20 +1003,7 @@ fn render_appeals(
                                                                 status.set(format!("Đã chuyển phúc khảo sang {}.", appeal_status_label(to_status)));
                                                                 load("appeals".into(), data, status);
                                                             }
-                                                            Err(_) => {
-                                                                let mut next = (*data).clone();
-                                                                if let Some(rows) = next["appeals"].as_array_mut() {
-                                                                    if let Some(item) = rows.iter_mut().find(|r| r["id"].as_i64() == Some(id)) {
-                                                                        item["status"] = json!(to_status);
-                                                                        item["version"] = json!(version + 1);
-                                                                        if !body["resolution"].as_str().unwrap_or_default().is_empty() {
-                                                                            item["resolution"] = body["resolution"].clone();
-                                                                        }
-                                                                    }
-                                                                }
-                                                                data.set(next);
-                                                                status.set(format!("Demo: đã chuyển sang {} tại chỗ, chưa lưu dữ liệu thật.", appeal_status_label(to_status)));
-                                                            }
+                                                            Err(e) => status.set(api_error_message(&e)),
                                                         }
                                                     });
                                                 })}>{label}</button>
@@ -1117,7 +1040,7 @@ fn render_page(
                 <section class="hero">
                     <div>
                         <span class="badge">{"Hôm nay"}</span>
-                        <h3>{"Chào thầy, lớp mình đang ổn."}</h3>
+                        <h3>{"Chào thầy."}</h3>
                         <p>{"Xem nhanh điểm danh, bài đã chấm, học phí còn thiếu và câu học sinh hay sai. Mọi thứ gom lại để thầy xử lí trong vài phút."}</p>
                         <div class="links">
                             <a href="https://kimkenpkl.github.io/kim-grade/" target="_blank">{"Chấm phiếu KIM Grade"}</a>
@@ -1127,15 +1050,15 @@ fn render_page(
                     <div class="today">
                         <h4>{"Cần để ý"}</h4>
                         <ul>
-                            <li>{"Phần III còn yếu: điện phân, tín chỉ carbon, quặng luyện thép."}</li>
-                            <li>{"Kiểm tra học phí còn thiếu trước khi nhắc phụ huynh."}</li>
-                            <li>{"Sao lưu dữ liệu sau mỗi đợt chấm bài."}</li>
+                            <li>{"Nhập lớp và học sinh để bắt đầu."}</li>
+                            <li>{"Kiểm tra phân quyền trước khi nhập dữ liệu thật."}</li>
+                            <li>{"Sao lưu và thử khôi phục trước khi dùng chính thức."}</li>
                         </ul>
                     </div>
                 </section>
                 <section class="grid">
                     { stat("▦", "Lớp học", &d["classes"], "Đang quản lí") }
-                    { stat("◎", "Học sinh", &d["students"], "Dữ liệu mẫu") }
+                    { stat("◎", "Học sinh", &d["students"], "Theo quyền truy cập") }
                     { stat("?", "Câu hỏi", &d["questions"], "Ngân hàng đề") }
                     { stat("✎", "Đề kiểm tra", &d["exams"], "Đã tạo") }
                     { stat("✓", "Bài đã chấm", &d["results"], "40-8-6") }
@@ -1144,10 +1067,8 @@ fn render_page(
                 <div class="two">
                     <section class="card">
                         <h3>{"Tiến độ ôn tập"}</h3>
-                        <p class="hint">{"Mẫu minh hoạ cách theo dõi từng lớp."}</p>
-                        <p>{"12A10"}<span class="progress"><i style="width:72%"></i></span></p>
-                        <p>{"12A7"}<span class="progress"><i style="width:81%"></i></span></p>
-                        <p>{"11A5"}<span class="progress"><i style="width:58%"></i></span></p>
+                        <p class="hint">{"Chưa có dữ liệu tiến độ từ máy chủ."}</p>
+                        <p>{"Chưa có lớp nào được cấp quyền hoặc chưa nhập dữ liệu."}</p>
                     </section>
                     <section class="card">
                         <h3>{"Hệ sinh thái KIM"}</h3>
@@ -1169,9 +1090,9 @@ fn render_page(
                 <section class="card">
                     <h3>{"Trạng thái tích hợp"}</h3>
                     { render_value(data) }
-                    <p class="small">{"Google OAuth/Drive và Notion đồng bộ thật chờ thầy cấp qua secure flow. AI ngoài chờ API key. Bản này chạy thật: trạng thái cấu hình, Notion preview tổng hợp ẩn danh, AI nháp local có giáo viên duyệt."}</p>
+                    <p class="small">{"Google OAuth/Drive và Notion đồng bộ thật chờ thầy cấp qua secure flow. AI ngoài chờ API key. Bản này chạy thật: trạng thái cấu hình, Notion preview tổng hợp, AI nháp local có giáo viên duyệt."}</p>
                     <div class="links">
-                        <a href="/api/integrations/notion-preview" target="_blank">{"Xem Notion preview ẩn danh"}</a>
+                        <a href="/api/integrations/notion-preview" target="_blank">{"Xem Notion preview"}</a>
                         <a href="/api/export" target="_blank">{"Xuất JSON để sao lưu thủ công"}</a>
                     </div>
                 </section>
@@ -1204,7 +1125,7 @@ fn render_page(
             }
             if !fields(page).is_empty() {
                 <section class="card">
-                    <h3>{if page == "exams" {"Tạo đề hoặc chấm bài"} else {"Thêm dữ liệu"}}</h3><p class="hint">{"Điền thông tin rồi bấm lưu. Bản demo chưa ghi dữ liệu thật."}</p>
+                    <h3>{if page == "exams" {"Tạo đề hoặc chấm bài"} else {"Thêm dữ liệu"}}</h3><p class="hint">{"Điền thông tin rồi bấm lưu vào máy chủ."}</p>
                     <form>
                         { for fields(page).iter().map(|(key, name)| input_field(key, name, values)) }
                         <button type="button" class="primary" onclick={submit}>
@@ -1226,7 +1147,7 @@ fn render_page(
                 </section>
             }
             <section class="card">
-                <h3>{"Danh sách"}</h3><p class="hint">{"Dữ liệu mẫu ẩn danh để xem bố cục bảng."}</p>
+                <h3>{"Danh sách"}</h3><p class="hint">{"Dữ liệu thật theo quyền đăng nhập."}</p>
                 { render_table(data, page, data, &page_state, &status) }
             </section>
         </>
@@ -1282,10 +1203,10 @@ fn render_table(
     status: &UseStateHandle<String>,
 ) -> Html {
     let Some(rows) = value.as_array() else {
-        return html! { <div class="empty">{"Chưa có dữ liệu mẫu cho mục này."}</div> };
+        return html! { <div class="empty">{"Chưa có dữ liệu."}</div> };
     };
     if rows.is_empty() {
-        return html! { <div class="empty">{"Chưa có dữ liệu mẫu cho mục này."}</div> };
+        return html! { <div class="empty">{"Chưa có dữ liệu."}</div> };
     }
     let columns: Vec<String> = rows[0]
         .as_object()

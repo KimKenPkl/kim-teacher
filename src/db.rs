@@ -1,4 +1,4 @@
-use rusqlite::{params, Connection};
+use rusqlite::Connection;
 
 pub fn open(path: &str) -> rusqlite::Result<Connection> {
     let c = Connection::open(path)?;
@@ -40,7 +40,7 @@ pub fn open(path: &str) -> rusqlite::Result<Connection> {
     )?;
     migrate_audit_log(&c)?;
     crate::auth::bootstrap_admin(&c)?;
-    seed(&c)?;
+    // Bản chính thức: không seed dữ liệu mẫu.
     Ok(c)
 }
 
@@ -59,82 +59,6 @@ fn migrate_audit_log(c: &Connection) -> rusqlite::Result<()> {
         if !cols.iter().any(|col| col == name) {
             c.execute_batch(&format!("ALTER TABLE audit_log ADD COLUMN {name} {ddl}"))?;
         }
-    }
-    Ok(())
-}
-
-fn seed(c: &Connection) -> rusqlite::Result<()> {
-    let n: i64 = c.query_row("SELECT COUNT(*) FROM classes", [], |r| r.get(0))?;
-    if n > 0 {
-        return Ok(());
-    }
-    c.execute(
-        "INSERT INTO classes(name,note) VALUES('12A10 (mẫu ẩn danh)','Dữ liệu giả để thử app')",
-        [],
-    )?;
-    let class_id = c.last_insert_rowid();
-    for i in 1..=8 {
-        c.execute(
-            "INSERT INTO students(class_id,code,name) VALUES(?1,?2,?3)",
-            params![
-                class_id,
-                format!("HS{i:02}"),
-                format!("Học sinh mẫu {i:02}")
-            ],
-        )?;
-    }
-    let questions = [
-        (
-            "Hóa học",
-            "Ester",
-            1,
-            "Nhận biết",
-            "Chất nào sau đây là ester?",
-            "A. CH3COOH|B. CH3COOCH3|C. C2H5OH|D. CH3CHO",
-            "B",
-        ),
-        (
-            "Hóa học",
-            "Pin điện",
-            1,
-            "Thông hiểu",
-            "Trong pin Galvani Zn-Cu, Zn đóng vai trò gì?",
-            "A. Cathode|B. Anode|C. Cầu muối|D. Dây dẫn",
-            "B",
-        ),
-        (
-            "Hóa học",
-            "Polymer",
-            1,
-            "Nhận biết",
-            "Monomer của cao su thiên nhiên là chất nào?",
-            "A. Ethylene|B. Isoprene|C. Styrene|D. Vinyl chloride",
-            "B",
-        ),
-        (
-            "Hóa học",
-            "Điện phân",
-            1,
-            "Vận dụng",
-            "Điện phân dung dịch NaCl có màng ngăn thu được khí nào ở cathode?",
-            "A. Cl2|B. O2|C. H2|D. CO2",
-            "C",
-        ),
-    ];
-    for q in questions {
-        c.execute("INSERT INTO questions(subject,chapter,part,level,content,options,answer) VALUES(?1,?2,?3,?4,?5,?6,?7)",
-            params![q.0,q.1,q.2,q.3,q.4,q.5,q.6])?;
-    }
-    c.execute("INSERT INTO exams(title,code,question_ids) VALUES('Kiểm tra mẫu 40-8-6','101','[1,2,3,4]')", [])?;
-    let exam_id = c.last_insert_rowid();
-    // Kết quả mẫu để báo cáo có dữ liệu
-    for (sid, total, wrong) in [
-        (1, 9.25, "Câu 12,Câu 31"),
-        (2, 7.5, "Câu 12,Câu 18"),
-        (3, 4.75, "Câu 5,Câu 12,Câu 31"),
-    ] {
-        c.execute("INSERT INTO results(student_id,exam_id,part1,part2,part3,total,wrong_questions) VALUES(?1,?2,?3,?4,?5,?6,?7)",
-            params![sid, exam_id, total*0.5, total*0.2, total*0.3, total, wrong])?;
     }
     Ok(())
 }
