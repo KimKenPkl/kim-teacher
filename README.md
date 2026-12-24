@@ -1,0 +1,63 @@
+# KIM Teacher (Rust)
+
+App giáo viên viết toàn bộ bằng Rust: backend Axum, giao diện Yew WebAssembly, ngân hàng đề, quản lí lớp/học sinh, tạo đề, chấm 40-8-6, báo cáo phổ điểm/câu sai nhiều, mẫu thông báo phụ huynh, liên kết thi thử phongthi247 và chấm phiếu KIM Grade.
+
+Tên project đề xuất: **KIM Teacher**, repo đề xuất `KimKenPkl/kim-teacher`. Dự án cộng đồng không kinh phí: demo dữ liệu giả trên GitHub Pages, app thật online Cloudflare Workers + D1, bản Axum local làm dự phòng, dữ liệu thật không đưa lên Railway Free.
+
+## Chạy một lệnh
+
+```bash
+./run.sh
+```
+
+Mở http://localhost:3000. `run.sh` build giao diện Yew bằng Trunk rồi chạy backend Axum. Lần đầu tự tạo SQLite `data/kim-teacher.db` và dữ liệu mẫu ẩn danh 12A10.
+
+Chạy thủ công: `cargo run --release`. Đổi cổng: `PORT=8080 cargo run --release`.
+
+## Tính năng MVP giai đoạn 1
+
+- Dashboard tổng quan, link KIM Grade + phongthi247.
+- Lớp/học sinh: thêm, xoá, danh sách theo lớp/SBD.
+- Ngân hàng câu hỏi: thêm, xoá, tìm kiếm theo chương/nội dung, gắn môn/chương/phần/mức độ/đáp án.
+- Tạo đề từ ngân hàng, mã đề 3 số, xuất chuỗi KGKEY1 từng đề.
+- Chấm 40-8-6: Phần I thang 5, Phần II thang 2 theo bậc ý đúng 0/0,1/0,25/0,5/1, Phần III thang 3; lưu kết quả.
+- Báo cáo: phổ điểm 5 khoảng, câu sai nhiều, bảng điểm, xuất JSON toàn bộ.
+- Phụ huynh: soạn mẫu thông báo, sao chép gửi Zalo/mail; app không tự gửi.
+- Thi thử: link phongthi247; chấm phiếu/QR: link KIM Grade.
+
+## Kiểm kê app cũ
+
+- KIM Grade `KimKenPkl/kim-grade`: JS tĩnh, IndexedDB, OMR phiếu, QR/KGKEY1, thống kê, xuất CSV/Excel/ZIP SHA-256, live https://kimkenpkl.github.io/kim-grade/
+- phongthi247 `KimKenPkl/phongthi247`: GitHub Pages + Apps Script/Google Sheet, phòng thi online, ngân hàng `data/bank`, đề `data/tests`, trộn đề/QR, báo cáo, live https://kimkenpkl.github.io/phongthi247/
+
+KIM Teacher không thay hai app đó ngay; nó là lõi quản lí Rust, link qua và đồng bộ dần bằng JSON/CSV/KGKEY1. Xem `docs/kien-truc.md`, `docs/nhu-cau-giao-vien.md`, `docs/dong-bo.md`, `docs/bao-mat.md`.
+
+## Deploy
+
+- Backend: `docker compose up --build` hoặc binary Rust trên VPS/Fly.io/Render; SQLite file trong volume `data/`.
+- GitHub Pages: chỉ host trang giới thiệu/demo tĩnh; app thật cần backend Axum phục vụ frontend + API cùng domain. Không đưa đáp án/dữ liệu học sinh lên Pages công khai.
+
+## Kiểm tra
+
+```bash
+cargo fmt --check
+cargo clippy -- -D warnings
+cargo test
+cargo build --release
+```
+
+Giấy phép MIT, xem LICENSE.
+
+Module sổ lớp chạy thật qua API: sổ điểm, thời khoá biểu, sổ đầu bài, điểm danh/chuyên cần, vi phạm, nhận xét, phụ huynh/Zalo (`/api/gradebook`, `/api/timetable`, `/api/lesson-log`, `/api/attendance`, `/api/violations`, `/api/comments`, `/api/guardians`). Thang 40-8-6 mặc định 5-2-3, cấu hình trọng số là giai đoạn sau theo rubric thầy chốt.
+
+
+## Giao diện Rust WebAssembly
+
+- Frontend: Yew CSR trong `frontend/src/main.rs`, build bằng Trunk, phục vụ tại `/assets/`.
+- Không có HTML/JavaScript viết tay cho tính năng. File `frontend/index.html` chỉ là khung khởi động tối thiểu bắt buộc của Trunk/WebAssembly; JavaScript nạp WASM do Trunk/wasm-bindgen sinh tự động.
+- CSS nằm trong mã Rust. Mọi màn hình, form, bảng và gọi API viết bằng Rust.
+- Cài công cụ một lần: `rustup target add wasm32-unknown-unknown && cargo install trunk --locked`.
+
+## Đăng nhập, phân quyền, sao lưu
+
+Google OIDC allowlist + Argon2id khẩn cấp, phiên cookie bảo mật, CSRF, khóa đăng nhập sai, RBAC theo lớp/bản ghi, nhật kí sửa điểm/học phí, sao lưu SQLite mã hoá có khôi phục kiểm chứng. Vận hành: `docs/runbook-van-hanh.md`.

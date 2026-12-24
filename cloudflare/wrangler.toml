@@ -1,0 +1,26 @@
+# KIM Teacher online 0 dong: Workers (API Rust/WASM + static assets Yew)
+# cung origin tren workers.dev, D1 thay SQLite. Chua deploy khi thay chua duyet.
+# Pages la phuong an thay the cho frontend tinh neu co domain rieng de gan
+# route /api/* cho Worker; ban nay dung Workers Static Assets de khong can domain.
+name = "kim-teacher"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-12-01"
+
+[build]
+command = "worker-build --release"
+
+[assets]
+directory = "../frontend/dist"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kim-teacher"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+AUTH_REQUIRED = "1"
+# ADMIN_EMAIL dat bang wrangler secret/vars khi deploy, khong ghi email that vao repo.
+# Dang nhap: Cloudflare Access (Zero Trust) + Google, allowlist email thay.
+# R2 khong dung vi kich hoat can phuong thuc thanh toan.

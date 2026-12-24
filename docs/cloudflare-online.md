@@ -1,0 +1,62 @@
+# KIM Teacher online trên Cloudflare (0 đồng)
+
+Thầy chốt lưu hết trên mạng, không cắm máy local. Kiến trúc:
+
+```text
+Trình duyệt
+  -> Cloudflare Access (Zero Trust + Google, allowlist email thầy)
+  -> Worker Rust/WASM: /api/* + giao diện Yew tĩnh cùng origin
+  -> D1 (SQLite) thay SQLite file
+Bản Axum/SQLite local giữ làm dự phòng + công cụ sao lưu/khôi phục.
+```
+
+Dùng Workers Static Assets thay Pages riêng để cùng origin trên `workers.dev`, không cần domain. Nếu sau này có domain, có thể tách Pages cho frontend và gắn route `/api/*` cho Worker.
+
+## Giới hạn miễn phí kiểm tra 24/12/2026
+
+| Hạng mục | Free | Ý nghĩa với KIM Teacher |
+|---|---|---|
+| Static assets/Pages | băng thông không giới hạn, 500 build/tháng, file tối đa 25 MiB | giao diện Yew khoảng vài trăm KB, dư |
+| Workers | 100.000 request/ngày, 10 ms CPU/request, 128 MB | đủ vài lớp; API phải nhẹ, phân trang, tránh báo cáo toàn trường |
+| D1 | 5 GB, 5 triệu dòng đọc/ngày, 100.000 dòng ghi/ngày, DB tối đa 500 MB | đủ dữ liệu lớp nhiều năm nếu truy vấn có chỉ mục |
+| KV | 1 GB, 100.000 đọc/ngày, 1.000 ghi/ngày | chỉ dùng cấu hình/cache nhỏ, không làm DB chính |
+| R2 | 10 GB-tháng, 1 triệu Class A, 10 triệu Class B | **không dùng**: kích hoạt cần phương thức thanh toán, vượt hạn mức bị tính tiền |
+| Zero Trust Access | gói free cho nhóm nhỏ | đăng nhập Google + allowlist, không cần tự băm mật khẩu |
+
+Vượt hạn mức Workers/D1 thì lỗi tới 00:00 UTC, không tự trừ tiền vì không gắn thẻ. Argon2id không chạy trong 10 ms CPU nên bản online dùng Access/Google; Argon2id giữ ở bản Axum dự phòng.
+
+## Code đã có
+
+- `cloudflare/src/lib.rs`: Worker Rust, `/healthz`, `/api/me`, dashboard, lớp, học sinh, học phí, xuất sao lưu admin, RBAC theo vai trò, audit log, email từ Access.
+- `cloudflare/migrations/0001_init.sql`: toàn bộ schema D1 sinh từ schema SQLite Axum, không dữ liệu thật.
+- `cloudflare/wrangler.toml`: assets, binding D1, `AUTH_REQUIRED=1`. `database_id` là placeholder, điền khi tạo D1 thật.
+- File đính kèm/CCCD: chưa dùng R2. Giai đoạn đầu chỉ metadata trong D1; file thật chờ phương án không thẻ hoặc thầy duyệt R2.
+
+## Sao lưu
+
+`GET /api/admin/export` (chỉ admin) xuất JSON các bảng cốt lõi. Định kỳ tải bản xuất, mã hoá bằng khóa riêng trước khi đưa lên Google Drive; khôi phục thử vào D1/SQLite dự phòng. Không để bản xuất dạng rõ trên mạng.
+
+## Việc cần thầy duyệt trước khi deploy
+
+1. Tạo tài khoản Cloudflare, bật Zero Trust Access, allowlist đúng email thầy.
+2. Tạo D1 `kim-teacher`, điền `database_id`, chạy migration.
+3. Đặt biến `ADMIN_EMAIL` trên host, không ghi vào repo.
+4. Deploy thử dữ liệu giả, kiểm tra đăng nhập, phân quyền, xuất sao lưu, rồi mới nhập dữ liệu thật từng lớp.
+
+Chưa đăng ký, chưa deploy, chưa thêm thẻ trong giai đoạn viết code này.
+
+## Phản biện kimken áp dụng 24/12/2026
+
+Suy luận của kimken, không phải lời Sarah. Đã áp vào code:
+
+- Migration `cloudflare/migrations/0002_kimken_review.sql`: `source` + `external_id`
+  (unique từng bảng) cho import, `deleted_at` xoá mềm, cột tiền `*_vnd` số nguyên
+  đồng, cột điểm `*_centi` phần trăm nguyên. Id nội bộ giữ ổn định, không tái dùng.
+- Không xoá cứng điểm/học phí/bài nộp; DELETE lớp/học sinh/câu hỏi là xoá mềm,
+  danh sách lọc `deleted_at IS NULL`.
+- `POST /api/import/preview`: xem trước, không ghi, báo `moi` / `trung_da_co` /
+  `trung_trong_file` / `thieu_source_external_id`. Ghi thật chỉ sau khi giáo viên duyệt.
+- Cloudflare Access chỉ là cổng đăng nhập; RBAC kiểm ở Worker theo lớp
+  (`user_classes`) và quan hệ (`users.student_id`) khi ghi bản ghi gắn học sinh/chấm bài.
+- Xuất sao lưu admin kèm manifest schema 2: mã hoá trước khi lên Drive, khoá tách
+  riêng, khôi phục vào D1 riêng và đối chiếu số dòng/tổng tiền/điểm rồi mới dùng.

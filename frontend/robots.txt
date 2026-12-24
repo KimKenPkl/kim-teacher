@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /assets/
+Sitemap: https://kimkenpkl.github.io/kim-teacher/sitemap.xml

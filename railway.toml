@@ -1,0 +1,16 @@
+# Railway Free chỉ dùng demo/pilot ẩn danh, KHÔNG dữ liệu học sinh thật.
+# App thật ưu tiên local-first: một binary trên máy thầy/máy trường.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/healthz"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+# Biến môi trường đặt trên Railway (không commit secret):
+# HOST=0.0.0.0, AUTH_REQUIRED=1, DATABASE_URL=/data/kim-teacher.db,
+# GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI, GOOGLE_ALLOWED_EMAILS,
+# ADMIN_EMAIL, ADMIN_PASSWORD_HASH, BACKUP_ENCRYPTION_KEY.
+# Volume Railway gắn tại /data để SQLite bền qua redeploy.

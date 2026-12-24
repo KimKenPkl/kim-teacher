@@ -1,0 +1,11 @@
+services:
+  kim-teacher:
+    build: .
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      HOST: "0.0.0.0"
+      AUTH_REQUIRED: "${AUTH_REQUIRED:-1}"
+      DATABASE_URL: "/data/kim-teacher.db"
+    volumes: ["kim-teacher-data:/data"]
+volumes:
+  kim-teacher-data:

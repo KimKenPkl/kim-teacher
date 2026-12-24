@@ -1,0 +1,10 @@
+/target
+/data/*.db
+/data/*.db-*
+.env
+
+/frontend/target
+/frontend/dist
+dist-local/
+data/
+*.ktb
