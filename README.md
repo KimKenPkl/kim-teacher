@@ -1,6 +1,6 @@
 # KIM Teacher (Rust)
 
-App giáo viên viết toàn bộ bằng Rust: backend Axum, giao diện Yew WebAssembly, ngân hàng đề, quản lí lớp/học sinh, tạo đề, chấm 40-8-6, báo cáo phổ điểm/câu sai nhiều, mẫu thông báo phụ huynh, liên kết thi thử phongthi247 và chấm phiếu KIM Grade.
+App giáo viên viết toàn bộ bằng Rust: backend Axum, giao diện Yew WebAssembly, ngân hàng đề, quản lí lớp/học sinh, tạo đề, chấm phiếu qua KIM Grade, báo cáo phổ điểm/câu sai nhiều, mẫu thông báo phụ huynh, liên kết thi thử phongthi247 và chấm phiếu KIM Grade.
 
 Tên project đề xuất: **KIM Teacher**, repo đề xuất `KimKenPkl/kim-teacher`. Dự án cộng đồng không kinh phí: bản chính thức online Cloudflare Workers + D1 + Access; GitHub Pages chỉ là bản giao diện trống chờ backend, không dữ liệu mẫu, bản Axum local làm dự phòng, dữ liệu thật không đưa lên Railway Free.
 
@@ -20,7 +20,8 @@ Chạy thủ công: `cargo run --release`. Đổi cổng: `PORT=8080 cargo run -
 - Lớp/học sinh: thêm, xoá, danh sách theo lớp/SBD.
 - Ngân hàng câu hỏi: thêm, xoá, tìm kiếm theo chương/nội dung, gắn môn/chương/phần/mức độ/đáp án.
 - Tạo đề từ ngân hàng, mã đề 3 số, xuất chuỗi KGKEY1 từng đề.
-- Chấm 40-8-6: Phần I thang 5, Phần II thang 2 theo bậc ý đúng 0/0,1/0,25/0,5/1, Phần III thang 3; lưu kết quả.
+- Chấm phiếu bằng KIM Grade (đã bỏ chấm 40-8-6 trong app theo yêu cầu thầy 24/12/2026); điểm nhập sổ điểm/báo cáo.
+- Thời khoá biểu + học bù + đối soát chuyên cần trên Worker/D1: `/api/timetable/v1/classes/{class_id}/slots|occurrences|reconciliation`.
 - Báo cáo: phổ điểm 5 khoảng, câu sai nhiều, bảng điểm, xuất JSON toàn bộ.
 - Phụ huynh: soạn mẫu thông báo, sao chép gửi Zalo/mail; app không tự gửi.
 - Thi thử: link phongthi247; chấm phiếu/QR: link KIM Grade.
@@ -48,7 +49,7 @@ cargo build --release
 
 Giấy phép MIT, xem LICENSE.
 
-Module sổ lớp chạy thật qua API: sổ điểm, thời khoá biểu, sổ đầu bài, điểm danh/chuyên cần, vi phạm, nhận xét, phụ huynh/Zalo (`/api/gradebook`, `/api/timetable`, `/api/lesson-log`, `/api/attendance`, `/api/violations`, `/api/comments`, `/api/guardians`). Thang 40-8-6 mặc định 5-2-3, cấu hình trọng số là giai đoạn sau theo rubric thầy chốt.
+Module sổ lớp chạy thật qua API: sổ điểm, thời khoá biểu/học bù/đối soát (`/api/timetable/v1/...`), sổ đầu bài + điểm danh (`/api/class-session/v1/...`), vi phạm, nhận xét, phụ huynh/Zalo. Legacy `/api/timetable`, `/api/attendance`, `/api/lesson-log`, `/api/grade` đã vô hiệu hoá (410).
 
 
 ## Giao diện Rust WebAssembly

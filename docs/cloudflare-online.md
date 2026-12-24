@@ -130,3 +130,32 @@ Suy luận của kimken, không phải lời Sarah. Đã áp vào code:
   tuần/kỳ, chưa gửi phụ huynh. Chưa deploy Cloudflare, chưa nhập dữ liệu
   thật; bảng `ktcs_sessions`/`ktcs_revisions` đã đưa vào export/backup
   verify của admin.
+
+## Thời khoá biểu + học bù + đối soát chuyên cần (hướng Dot, tích hợp Rust 24/12/2026)
+
+- Thầy bỏ 40-8-6: Worker `/api/grade` trả 410, frontend/Axum gỡ chấm
+  40-8-6, chấm phiếu dùng KIM Grade, điểm nhập sổ điểm.
+- Migration `cloudflare/migrations/0007_timetable_dot.sql`, code
+  `cloudflare/src/timetable.rs`. Không có file bàn giao Dot mới trong
+  `browser_downloads` lúc tích hợp (mới nhất vẫn Class Session), nên
+  triển khai theo đúng đề xuất vòng trước của Dot: thời khoá biểu, tiết
+  học bù, báo cáo chuyên cần.
+- API: prefix `/api/timetable/v1/classes/{class_id}` gồm GET/POST
+  `slots`, GET `slots/{id}`, POST `slots/{id}/edit|cancel|reopen`, GET
+  `slots/{id}/history`, tương tự `occurrences`, GET
+  `reconciliation?from&to` (tối đa 92 ngày).
+- slot = tiết cố định thứ 2-8 (8 = Chủ nhật) + tiết 1-20, hiệu lực
+  effective_from..effective_to, chồng lấn hiệu lực cùng thứ/tiết bị chặn
+  409. occurrence theo ngày: makeup/extra/exam thêm tiết, holiday xoá
+  tiết thường ngày đó, reschedule dời tiết kèm replaces_date/period.
+- Revision bất biến + lý do + Idempotency-Key + expected_version như
+  class-session; huỷ không xoá, mở lại về active. RBAC: luôn đăng nhập
+  thật, admin toàn bộ, teacher/homeroom chỉ lớp trong `user_classes`,
+  ngoài phạm vi 404. Legacy `/api/timetable` generic trả 410.
+- Đối soát sinh tiết dự kiến từ TKB + occurrence, khớp `ktcs_current`:
+  finalized/draft/cancelled/missing, tiết ngoài TKB, chuyên cần từng em
+  chỉ tính tiết finalized thuộc dự kiến (đi muộn tính dự tiết tách
+  riêng, mẫu số 0 trả null). Frontend trang Thời khoá biểu lưu tiết cố
+  định/học bù và chạy đối soát qua API thật, không dữ liệu mẫu.
+- Bảng `kttt_items`/`kttt_revisions` đã đưa vào export/backup verify
+  admin. Chưa deploy Cloudflare, chưa nhập dữ liệu thật.

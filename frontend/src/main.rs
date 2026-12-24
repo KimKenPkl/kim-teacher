@@ -66,10 +66,10 @@ const PAGES: &[(&str, &str, &str)] = &[
     ("classes", "Lớp học", "/api/classes"),
     ("students", "Học sinh", "/api/students"),
     ("questions", "Ngân hàng câu hỏi", "/api/questions"),
-    ("exams", "Đề và chấm 40-8-6", "/api/exams"),
+    ("exams", "Đề kiểm tra", "/api/exams"),
     ("report", "Báo cáo", "/api/report"),
     ("gradebook", "Sổ điểm", "/api/gradebook"),
-    ("timetable", "Thời khoá biểu", "/api/timetable"),
+    ("timetable", "Thời khoá biểu, học bù", "/api/classes"),
     ("lesson-log", "Sổ đầu bài", "/api/classes"),
     ("attendance", "Điểm danh, chuyên cần", "/api/classes"),
     ("violations", "Vi phạm", "/api/violations"),
@@ -140,10 +140,11 @@ fn subtitle(page: &str) -> &'static str {
         "classes" => "Quản lí lớp, sĩ số và ghi chú chủ nhiệm.",
         "students" => "Danh sách học sinh, mã số và lớp đang học.",
         "questions" => "Ngân hàng câu hỏi theo môn, chương, phần và mức độ.",
-        "exams" => "Tạo đề, chấm 40-8-6 và xem câu học sinh hay sai.",
+        "exams" => "Tạo đề và xuất KGKEY1 cho KIM Grade chấm phiếu.",
         "report" => "Phổ điểm, câu sai nhiều và học sinh cần hỗ trợ.",
         "gradebook" => "Điểm từng cột, tự tính trung bình và cảnh báo điểm thấp.",
         "attendance" => "Có mặt, vắng có phép, vắng không phép và đi muộn.",
+        "timetable" => "Tiết cố định theo thứ, học bù, nghỉ, đổi tiết và đối soát chuyên cần.",
         "tuition-fees" => "Học phí từng em: đã đóng, còn thiếu, quá hạn và biên nhận.",
         "guardians" => "Liên hệ phụ huynh, Zalo và mẫu tin nhắn thầy duyệt trước khi gửi.",
         "plans" => "Lịch nghỉ lễ, Tết, học bù, kiểm tra và họp phụ huynh.",
@@ -194,15 +195,6 @@ fn fields(page: &str) -> &'static [(&'static str, &'static str)] {
             ("title", "Tên đề"),
             ("code", "Mã đề 3 số"),
             ("question_ids", "ID câu hỏi, ngăn bằng dấu phẩy"),
-            ("student_id", "ID học sinh khi chấm"),
-            ("exam_id", "ID đề khi chấm"),
-            ("part1_correct", "Phần I: số câu đúng /40"),
-            (
-                "part2_correct_ideas",
-                "Phần II: ý đúng từng câu, ví dụ 4,3,4,2,4,4,3,4",
-            ),
-            ("part3_correct", "Phần III: số câu đúng /6"),
-            ("wrong_questions", "Câu sai, ví dụ Câu 12,Câu 31"),
         ],
         "gradebook" => &[
             ("student_id", "ID học sinh"),
@@ -212,11 +204,18 @@ fn fields(page: &str) -> &'static [(&'static str, &'static str)] {
             ("note", "Ghi chú"),
         ],
         "timetable" => &[
-            ("weekday", "Thứ 2-8"),
-            ("period", "Tiết"),
-            ("class_name", "Lớp"),
+            ("class_id", "ID lớp (xem danh sách bên dưới)"),
+            ("weekday", "Thứ 2-8 (8 = Chủ nhật)"),
+            ("period", "Tiết 1-20"),
             ("subject", "Môn"),
             ("room", "Phòng"),
+            ("teacher_name", "Giáo viên"),
+            ("effective_from", "Hiệu lực từ YYYY-MM-DD"),
+            ("effective_to", "Hiệu lực đến (để trống = chưa kết thúc)"),
+            ("lesson_date", "Ngày học bù/nghỉ/đổi YYYY-MM-DD"),
+            ("kind", "Loại: makeup/extra/reschedule/holiday/exam"),
+            ("replaces_date", "Ngày tiết gốc khi đổi tiết"),
+            ("replaces_period", "Tiết gốc khi đổi tiết"),
             ("note", "Ghi chú"),
         ],
         "lesson-log" | "attendance" => &[
@@ -341,8 +340,7 @@ fn is_number(key: &str) -> bool {
             | "part"
             | "student_id"
             | "exam_id"
-            | "part1_correct"
-            | "part3_correct"
+            | "replaces_period"
             | "score"
             | "weekday"
             | "period"
@@ -385,6 +383,12 @@ fn label(key: &str) -> String {
         "score" => "Điểm",
         "column_name" => "Cột điểm",
         "weekday" => "Thứ",
+        "teacher_name" => "Giáo viên",
+        "effective_from" => "Hiệu lực từ",
+        "effective_to" => "Hiệu lực đến",
+        "lesson_date" => "Ngày học",
+        "replaces_date" => "Ngày tiết gốc",
+        "replaces_period" => "Tiết gốc",
         "period" => "Tiết",
         "room" => "Phòng",
         "date" => "Ngày",
@@ -640,7 +644,27 @@ fn app() -> Html {
             let data = data.clone();
             let status = status.clone();
             spawn_local(async move {
-                let result = if matches!(p.as_str(), "attendance" | "lesson-log") {
+                let result = if p == "timetable" {
+                    let class_id = body["class_id"].as_f64().unwrap_or(0.0) as i64;
+                    let mut slot = body.clone();
+                    if let Some(obj) = slot.as_object_mut() {
+                        for k in [
+                            "class_id",
+                            "lesson_date",
+                            "kind",
+                            "replaces_date",
+                            "replaces_period",
+                        ] {
+                            obj.remove(k);
+                        }
+                    }
+                    send_json_idem(
+                        &format!("/api/timetable/v1/classes/{class_id}/slots"),
+                        &slot,
+                        false,
+                    )
+                    .await
+                } else if matches!(p.as_str(), "attendance" | "lesson-log") {
                     let class_id = body["class_id"].as_f64().unwrap_or(0.0) as i64;
                     send_json_idem(
                         &format!("/api/class-session/v1/classes/{class_id}/sessions"),
@@ -665,22 +689,44 @@ fn app() -> Html {
     let grade = {
         let values = values.clone();
         let status = status.clone();
+        let data = data.clone();
         Callback::from(move |_| {
             let v = (*values).clone();
-            let body = json!({
-                "student_id": v.get("student_id").and_then(|s| s.parse::<i64>().ok()).unwrap_or(0),
-                "exam_id": v.get("exam_id").and_then(|s| s.parse::<i64>().ok()).unwrap_or(0),
-                "part1_correct": v.get("part1_correct").and_then(|s| s.parse::<u32>().ok()).unwrap_or(0),
-                "part2_correct_ideas": v.get("part2_correct_ideas").cloned().unwrap_or_default()
-                    .split(',').filter_map(|s| s.trim().parse::<u32>().ok()).collect::<Vec<_>>(),
-                "part3_correct": v.get("part3_correct").and_then(|s| s.parse::<u32>().ok()).unwrap_or(0),
-                "wrong_questions": v.get("wrong_questions").cloned().unwrap_or_default()
+            let class_id = v
+                .get("class_id")
+                .and_then(|x| x.trim().parse::<i64>().ok())
+                .unwrap_or(0);
+            let mut body = json!({
+                "lesson_date": v.get("lesson_date").cloned().unwrap_or_default(),
+                "period": v.get("period").and_then(|x| x.trim().parse::<i64>().ok()).unwrap_or(0),
+                "kind": v.get("kind").cloned().unwrap_or_default(),
+                "subject": v.get("subject").cloned().unwrap_or_default(),
+                "room": v.get("room").cloned().unwrap_or_default(),
+                "teacher_name": v.get("teacher_name").cloned().unwrap_or_default(),
+                "note": v.get("note").cloned().unwrap_or_default(),
             });
+            if body["kind"] == "reschedule" {
+                body["replaces_date"] = json!(v.get("replaces_date").cloned().unwrap_or_default());
+                body["replaces_period"] = json!(v
+                    .get("replaces_period")
+                    .and_then(|x| x.trim().parse::<i64>().ok())
+                    .unwrap_or(0));
+            }
             let status = status.clone();
+            let data = data.clone();
             spawn_local(async move {
-                match post_json("/api/grade", &body).await {
-                    Ok(v) => status.set(format!("Kết quả chấm 40-8-6: {}", show(&v))),
-                    Err(e) => status.set(format!("Không chấm được: {e}")),
+                match send_json_idem(
+                    &format!("/api/timetable/v1/classes/{class_id}/occurrences"),
+                    &body,
+                    false,
+                )
+                .await
+                {
+                    Ok(v) => {
+                        status.set(format!("Đã lưu học bù/nghỉ/đổi tiết: {}", show(&v)));
+                        load("timetable".into(), data, status);
+                    }
+                    Err(e) => status.set(format!("Không lưu được: {e}")),
                 }
             });
         })
@@ -710,9 +756,33 @@ fn app() -> Html {
 
     let parent_template = {
         let status = status.clone();
+        let values = values.clone();
         Callback::from(move |_| {
             let status = status.clone();
+            let v = (*values).clone();
             spawn_local(async move {
+                // Trang thời khoá biểu: nút này chạy đối soát chuyên cần
+                // theo khoảng hiệu lực từ/đến đã điền.
+                if let (Some(class_id), Some(from), Some(to)) = (
+                    v.get("class_id").filter(|x| !x.trim().is_empty()),
+                    v.get("effective_from").filter(|x| !x.trim().is_empty()),
+                    v.get("effective_to").filter(|x| !x.trim().is_empty()),
+                ) {
+                    let url = format!(
+                        "/api/timetable/v1/classes/{}/reconciliation?from={}&to={}",
+                        class_id.trim(),
+                        from.trim(),
+                        to.trim()
+                    );
+                    match fetch_json(&url).await {
+                        Ok(v) => status.set(format!(
+                            "Đối soát chuyên cần: {}",
+                            show(&v["data"]["summary"])
+                        )),
+                        Err(e) => status.set(format!("Không đối soát được: {e}")),
+                    }
+                    return;
+                }
                 match fetch_json("/api/parent-message").await {
                     Ok(v) => status.set(format!(
                         "{}\n\n{}",
@@ -1061,7 +1131,7 @@ fn render_page(
                     { stat("◎", "Học sinh", &d["students"], "Theo quyền truy cập") }
                     { stat("?", "Câu hỏi", &d["questions"], "Ngân hàng đề") }
                     { stat("✎", "Đề kiểm tra", &d["exams"], "Đã tạo") }
-                    { stat("✓", "Bài đã chấm", &d["results"], "40-8-6") }
+                    { stat("✓", "Bài đã chấm", &d["results"], "Kết quả đã nhập") }
                     { stat("◔", "Điểm trung bình", &d["avg_score"], "Thang 10") }
                 </section>
                 <div class="two">
@@ -1125,17 +1195,20 @@ fn render_page(
             }
             if !fields(page).is_empty() {
                 <section class="card">
-                    <h3>{if page == "exams" {"Tạo đề hoặc chấm bài"} else {"Thêm dữ liệu"}}</h3><p class="hint">{"Điền thông tin rồi bấm lưu vào máy chủ."}</p>
+                    <h3>{if page == "exams" {"Tạo đề"} else if page == "timetable" {"Thêm tiết cố định hoặc học bù"} else {"Thêm dữ liệu"}}</h3><p class="hint">{"Điền thông tin rồi bấm lưu vào máy chủ."}</p>
                     <form>
                         { for fields(page).iter().map(|(key, name)| input_field(key, name, values)) }
                         <button type="button" class="primary" onclick={submit}>
-                            {if page == "exams" {"Tạo đề"} else {"Lưu"}}
+                            {if page == "exams" {"Tạo đề"} else if page == "timetable" {"Lưu tiết cố định"} else {"Lưu"}}
                         </button>
-                        if page == "exams" {
-                            <button type="button" class="primary" onclick={grade}>{"Chấm 40-8-6"}</button>
+                        if page == "timetable" {
+                            <button type="button" class="primary" onclick={grade}>{"Lưu học bù/nghỉ/đổi tiết"}</button>
                         }
                         if page == "guardians" {
-                            <button type="button" onclick={parent_template}>{"Soạn mẫu tin Zalo phụ huynh"}</button>
+                            <button type="button" onclick={parent_template.clone()}>{"Soạn mẫu tin Zalo phụ huynh"}</button>
+                        }
+                        if page == "timetable" {
+                            <button type="button" onclick={parent_template}>{"Đối soát chuyên cần (điền ID lớp + hiệu lực từ/đến)"}</button>
                         }
                     </form>
                     if page == "student-documents" {

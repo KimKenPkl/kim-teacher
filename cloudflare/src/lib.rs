@@ -9,6 +9,7 @@
 mod appeals;
 mod billing;
 mod class_session;
+mod timetable;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -336,32 +337,6 @@ async fn insert_returning(db: &D1Database, sql: &str, binds: &[JsValue]) -> Resu
     Ok(row.map(|r| r.id).unwrap_or(0))
 }
 
-fn round2(x: f64) -> f64 {
-    (x * 100.0).round() / 100.0
-}
-
-/// Chấm 40-8-6 khớp src/scoring.rs bản Axum: I thang 5, II thang 2, III thang 3.
-fn grade_40_8_6(p1: u32, p2_ideas: &[u32], p3: u32) -> Value {
-    let part1 = p1.min(40) as f64 * 5.0 / 40.0;
-    let part2: f64 = p2_ideas
-        .iter()
-        .take(8)
-        .map(|&n| {
-            let f = match n {
-                0 => 0.0,
-                1 => 0.1,
-                2 => 0.25,
-                3 => 0.5,
-                _ => 1.0,
-            };
-            f * 2.0 / 8.0
-        })
-        .sum();
-    let part3 = p3.min(6) as f64 * 3.0 / 6.0;
-    json!({"part1": round2(part1), "part2": round2(part2),
-           "part3": round2(part3), "total": round2(part1 + part2 + part3)})
-}
-
 /// Access chi la cong dang nhap; quyen that kiem o Worker theo lop/quan he.
 /// admin: tat ca. teacher/homeroom: hoc sinh thuoc lop trong user_classes.
 /// treasurer: chi tai chinh (role_can da chan duong khac).
@@ -459,13 +434,25 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
         }
     }
 
+    // Thời khoá biểu + học bù + đối soát chuyên cần (timetable.rs).
+    if path.starts_with("/api/timetable/") {
+        let actor = caller.as_ref().map(|(email, user)| timetable::Actor {
+            email: email.clone(),
+            user_id: user.id,
+            role: user.role.clone(),
+        });
+        if let Some(resp) = timetable::handle(&mut req, &env, actor).await {
+            return resp;
+        }
+    }
+
     // Legacy điểm danh/sổ đầu bài generic không có phân quyền theo lớp và
     // sĩ số nhập tay: vô hiệu hoá để không dual-write với class-session.
     // Dữ liệu cũ (nếu có) chuyển bằng preview đối soát riêng, không tự động.
-    if path == "/api/attendance" || path == "/api/lesson-log" {
+    if path == "/api/attendance" || path == "/api/lesson-log" || path == "/api/timetable" {
         return json_response(
             json!({"error": {"code": "LEGACY_DISABLED",
-                "message": "Dùng /api/class-session/v1/classes/{class_id}/sessions thay cho điểm danh/sổ đầu bài cũ."}}),
+                "message": "Dùng /api/class-session/v1/classes/{class_id}/sessions cho điểm danh/sổ đầu bài và /api/timetable/v1/classes/{class_id}/slots|occurrences|reconciliation cho thời khoá biểu/học bù/đối soát."}}),
             410,
         );
     }
@@ -809,66 +796,11 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 201,
             )
         }
-        (Method::Post, "/api/grade") => {
-            #[derive(Deserialize)]
-            struct GradeIn {
-                student_id: i64,
-                exam_id: i64,
-                part1_correct: u32,
-                part2_correct_ideas: Vec<u32>,
-                part3_correct: u32,
-                #[serde(default)]
-                wrong_questions: String,
-            }
-            let body: GradeIn = req.json().await?;
-            if auth_required(&env) {
-                if let Some((_, user)) = &caller {
-                    if !can_access_student(&env, user, body.student_id).await? {
-                        return json_response(
-                            json!({"error": "Không có quyền với học sinh này"}),
-                            403,
-                        );
-                    }
-                }
-            }
-            let score = grade_40_8_6(
-                body.part1_correct,
-                &body.part2_correct_ideas,
-                body.part3_correct,
-            );
-            let id = insert_returning(
-                &db,
-                "INSERT INTO results(student_id,exam_id,part1,part2,part3,total,wrong_questions,total_centi) \
-                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8) RETURNING id",
-                &[
-                    JsValue::from_f64(body.student_id as f64),
-                    JsValue::from_f64(body.exam_id as f64),
-                    JsValue::from_f64(score["part1"].as_f64().unwrap_or(0.0)),
-                    JsValue::from_f64(score["part2"].as_f64().unwrap_or(0.0)),
-                    JsValue::from_f64(score["part3"].as_f64().unwrap_or(0.0)),
-                    JsValue::from_f64(score["total"].as_f64().unwrap_or(0.0)),
-                    JsValue::from_str(&body.wrong_questions),
-                    JsValue::from_f64(
-                        (score["total"].as_f64().unwrap_or(0.0) * 100.0).round(),
-                    ),
-                ],
-            )
-            .await?;
-            if let Some((_, user)) = &caller {
-                audit(
-                    &env,
-                    user.id,
-                    "grade.create",
-                    "results",
-                    &format!(
-                        "student_id={} exam_id={} total={}",
-                        body.student_id, body.exam_id, score["total"]
-                    ),
-                )
-                .await;
-            }
-            json_response(json!({"id": id, "score": score}), 201)
-        }
+        (Method::Post, "/api/grade") => json_response(
+            json!({"error": {"code": "REMOVED",
+                "message": "Đã bỏ chấm 40-8-6 theo yêu cầu; chấm phiếu dùng KIM Grade, điểm nhập sổ điểm."}}),
+            410,
+        ),
         (Method::Get, "/api/report") => {
             let results = db
                 .prepare(
@@ -1103,6 +1035,8 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 "appeal_audit",
                 "ktcs_sessions",
                 "ktcs_revisions",
+                "kttt_items",
+                "kttt_revisions",
                 "audit_log",
             ] {
                 let n = db
@@ -1188,6 +1122,8 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 "appeal_audit",
                 "ktcs_sessions",
                 "ktcs_revisions",
+                "kttt_items",
+                "kttt_revisions",
                 "audit_log",
             ] {
                 let rows = db

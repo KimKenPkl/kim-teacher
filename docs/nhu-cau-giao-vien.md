@@ -3,7 +3,7 @@
 | Vòng việc | Nhu cầu | MVP | Link app cũ | Giai đoạn sau |
 |---|---|---|---|---|
 | Ngày | Lịch dạy, điểm danh, giao bài, chữa câu sai | Dashboard, câu sai nhiều | phongthi247 giao/thi thử | Lịch dạy, điểm danh, hạn nộp |
-| Tuần | Ngân hàng đề, soạn/trộn đề, kiểm tra định kì, sổ điểm, phụ đạo | Ngân hàng, tạo đề, chấm 40-8-6, báo cáo | KIM Grade trộn/chấm phiếu/QR; phongthi247 trộn đề | Ma trận, trộn nhiều mã PDF, nhóm phụ đạo tự đề xuất |
+| Tuần | Ngân hàng đề, soạn/trộn đề, kiểm tra định kì, sổ điểm, phụ đạo | Ngân hàng, tạo đề, chấm phiếu qua KIM Grade, báo cáo | KIM Grade trộn/chấm phiếu/QR; phongthi247 trộn đề | Ma trận, trộn nhiều mã PDF, nhóm phụ đạo tự đề xuất |
 | Kì | Tổng kết điểm, phụ huynh, hồ sơ/học bạ, báo cáo trường | Mẫu phụ huynh, xuất JSON | KIM Grade bảng điểm/Excel | Học bạ, mẫu báo cáo Sở/trường, cổng phụ huynh |
 | Luôn luôn | Sao lưu, bảo mật, khôi phục | SQLite WAL, xuất JSON | KIM Vault ZIP SHA-256 | Sao lưu mã hoá tự động, audit sửa điểm, phân quyền lớp |
 

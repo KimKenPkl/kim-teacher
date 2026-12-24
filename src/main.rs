@@ -1,7 +1,6 @@
 mod auth;
 mod backup;
 mod db;
-mod scoring;
 
 use axum::{
     extract::{ConnectInfo, Path, Query, Request, State},
@@ -52,16 +51,6 @@ struct ExamIn {
     title: String,
     code: String,
     question_ids: Vec<i64>,
-}
-#[derive(Serialize, Deserialize)]
-struct GradeIn {
-    student_id: i64,
-    exam_id: i64,
-    part1_correct: u32,
-    part2_correct_ideas: Vec<u32>,
-    part3_correct: u32,
-    #[serde(default)]
-    wrong_questions: String,
 }
 #[derive(Deserialize)]
 struct Search {
@@ -201,41 +190,6 @@ async fn create_exam(State(db): State<Db>, Json(b): Json<ExamIn>) -> ApiResult {
     Ok(Json(
         json!({"id": c.last_insert_rowid(), "kgkey1_hint": "Xuất KGKEY1 tại /api/exams/{id}/kgkey"}),
     ))
-}
-async fn grade(
-    State(db): State<Db>,
-    user: Option<Extension<auth::CurrentUser>>,
-    Json(b): Json<GradeIn>,
-) -> ApiResult {
-    let r = scoring::grade_40_8_6(&scoring::GradeInput {
-        part1_correct: b.part1_correct,
-        part2_correct_ideas: b.part2_correct_ideas.clone(),
-        part3_correct: b.part3_correct,
-    });
-    let c = db.lock().unwrap();
-    if let Some(Extension(u)) = &user {
-        if auth::auth_required() && !auth::can_access_student(&c, u, b.student_id) {
-            return Err((
-                StatusCode::FORBIDDEN,
-                Json(json!({"error": "Không có quyền với học sinh này"})),
-            ));
-        }
-    }
-    c.execute("INSERT INTO results(student_id,exam_id,part1,part2,part3,total,wrong_questions) VALUES(?1,?2,?3,?4,?5,?6,?7)",
-        params![b.student_id, b.exam_id, r.part1, r.part2, r.part3, r.total, b.wrong_questions]).map_err(|e| err(&e.to_string()))?;
-    let id = c.last_insert_rowid();
-    auth::audit(
-        &c,
-        user.as_ref().map(|Extension(u)| u),
-        "grade.create",
-        "results",
-        Some(id),
-        &format!(
-            "student_id={} exam_id={} total={:.2}",
-            b.student_id, b.exam_id, r.total
-        ),
-    );
-    Ok(Json(json!({"id": id, "score": r})))
 }
 async fn report(State(db): State<Db>) -> Json<Value> {
     let results = rows(&db,
@@ -1083,7 +1037,6 @@ async fn main() {
         .route("/api/questions/{id}", delete(delete_question))
         .route("/api/exams", get(list_exams).post(create_exam))
         .route("/api/exams/{id}/kgkey", get(kgkey))
-        .route("/api/grade", post(grade))
         .route("/api/report", get(report))
         .route("/api/parent-message", get(parent_message))
         .route("/api/export", get(export_all))

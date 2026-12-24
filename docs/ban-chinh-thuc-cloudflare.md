@@ -11,7 +11,7 @@ Cloudflare Access.
 2. Bật Zero Trust Access, tạo ứng dụng cho Worker `kim-teacher`, allowlist đúng email thầy.
 3. Tạo D1 tên `kim-teacher`, thay `database_id` placeholder trong `cloudflare/wrangler.toml`.
 4. Đặt `ADMIN_EMAIL` bằng secret/vars trên Cloudflare, không ghi email vào repo.
-5. Chạy migration 0001-0006 vào D1 trống, deploy Worker kèm `frontend/dist`.
+5. Chạy migration 0001-0007 vào D1 trống, deploy Worker kèm `frontend/dist`.
 6. Kiểm tra đăng nhập, RBAC, tạo lớp trống, xuất sao lưu và khôi phục thử.
 7. Chỉ sau khi đạt mới nhập dữ liệu thật từng lớp; không đưa dữ liệu học sinh lên
    repo public, GitHub Pages, AI hoặc Notion.
