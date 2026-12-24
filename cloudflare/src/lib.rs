@@ -8,6 +8,7 @@
 
 mod appeals;
 mod billing;
+mod class_session;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -443,6 +444,30 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
         if let Some(resp) = appeals::handle(&mut req, &env, actor).await {
             return resp;
         }
+    }
+
+    // Điểm danh theo tiết + Sổ đầu bài (module Dot, viết lại Rust ở
+    // class_session.rs). Chặn trước tài nguyên generic.
+    if path.starts_with("/api/class-session/") {
+        let actor = caller.as_ref().map(|(email, user)| class_session::Actor {
+            email: email.clone(),
+            user_id: user.id,
+            role: user.role.clone(),
+        });
+        if let Some(resp) = class_session::handle(&mut req, &env, actor).await {
+            return resp;
+        }
+    }
+
+    // Legacy điểm danh/sổ đầu bài generic không có phân quyền theo lớp và
+    // sĩ số nhập tay: vô hiệu hoá để không dual-write với class-session.
+    // Dữ liệu cũ (nếu có) chuyển bằng preview đối soát riêng, không tự động.
+    if path == "/api/attendance" || path == "/api/lesson-log" {
+        return json_response(
+            json!({"error": {"code": "LEGACY_DISABLED",
+                "message": "Dùng /api/class-session/v1/classes/{class_id}/sessions thay cho điểm danh/sổ đầu bài cũ."}}),
+            410,
+        );
     }
 
     // Đường dẫn động: xoá theo id, KGKEY1, tài nguyên generic.
@@ -1065,6 +1090,8 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 "billing_audit",
                 "appeals",
                 "appeal_audit",
+                "ktcs_sessions",
+                "ktcs_revisions",
                 "audit_log",
             ] {
                 let n = db
@@ -1154,6 +1181,8 @@ async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response> {
                 "billing_audit",
                 "appeals",
                 "appeal_audit",
+                "ktcs_sessions",
+                "ktcs_revisions",
                 "audit_log",
             ] {
                 let rows = db

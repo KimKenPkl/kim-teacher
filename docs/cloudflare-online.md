@@ -93,3 +93,40 @@ Suy luận của kimken, không phải lời Sarah. Đã áp vào code:
 - Frontend chọn lớp/học sinh/đề từ `/api/appeals/options`, không nhập ID thô.
   Bản Pages demo dùng dữ liệu ẩn danh và thao tác tại chỗ khi chưa có backend;
   chưa deploy Cloudflare, chưa nhập dữ liệu thật.
+
+## Điểm danh theo tiết + Sổ đầu bài (module Dot, tích hợp Rust 24/12/2026)
+
+- Migration `cloudflare/migrations/0006_class_session_dot.sql`, code
+  `cloudflare/src/class_session.rs`.
+- API (9 route): prefix `/api/class-session/v1/classes/{class_id}` gồm
+  POST/GET `sessions`, GET `sessions/{id}`, POST
+  `sessions/{id}/edit|finalize|cancel|reopen`, GET `sessions/{id}/history`,
+  GET `summary?from&to&student_id?`.
+- Một session = một lớp + ngày + tiết (tiết 1-20, đánh số thống nhất cả
+  ngày). Tạo tiết chụp roster hiện tại của lớp (1-100 em); em chưa gửi mark
+  là `unmarked`, không mặc định có mặt. Sĩ số/có mặt/vắng suy ra từ marks,
+  không nhập tay. Chốt (`finalized`) khi có tên bài và mọi em đã đánh dấu;
+  sửa tiết đã chốt giữ trạng thái chốt và không được để unmarked. Hủy không
+  xóa dữ liệu, không tính báo cáo, không giải phóng slot; mở lại về nháp,
+  phải chốt lại. Không đổi lớp/ngày/tiết/roster sau khi tạo.
+- Mỗi thay đổi là một revision bất biến chụp đầy đủ marks, kèm actor, thời
+  gian, lý do (revision chính là audit; view `ktcs_audit`, `ktcs_current`,
+  `ktcs_current_marks`). Trigger chặn sai thứ tự version, chuyển trạng thái
+  sai, roster đổi, chốt thiếu mark, sửa/xóa cứng. POST bắt buộc
+  `Idempotency-Key` (replay trả revision ban đầu, khác nội dung trả 409);
+  sửa/chốt/hủy/mở lại bắt buộc `expected_version` (thua race trả 409
+  `STALE_VERSION` kèm version hiện tại).
+- Phân quyền: luôn cần đăng nhập thật; admin toàn bộ, teacher/homeroom chỉ
+  lớp trong `user_classes`, ngoài phạm vi trả 404; học sinh/phụ huynh/thủ
+  quỹ không có quyền module này. Summary chỉ tính tiết finalized theo lượt
+  học sinh-tiết, đi muộn tính dự tiết nhưng tách riêng, nháp/hủy đếm riêng,
+  mẫu số 0 trả tỷ lệ null.
+- Legacy `/api/attendance` và `/api/lesson-log` generic bị vô hiệu hoá
+  (410) để không dual-write; dữ liệu cũ chuyển bằng preview đối soát riêng
+  có giáo viên xác nhận, chưa có import tự động. Hai màn hình frontend cũ
+  cần nối sang API mới ở vòng UI.
+- Giới hạn đã biết: lõi chưa có lịch sử chuyển lớp theo ngày nên tiết ngày
+  cũ chụp roster hiện tại; chưa phân công theo từng tiết/môn, chưa khóa
+  tuần/kỳ, chưa gửi phụ huynh. Chưa deploy Cloudflare, chưa nhập dữ liệu
+  thật; bảng `ktcs_sessions`/`ktcs_revisions` đã đưa vào export/backup
+  verify của admin.
